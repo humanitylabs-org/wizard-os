@@ -67,9 +67,9 @@ GET,PUT,PATCH   /wizard/v1/ui-preferences                         stable       u
 POST            /wizard/v1/ui-preferences/seed                    stable       ux  -
 GET,POST        /wizard/v1/reply-actions                          stable       ux  thread,agent
 GET,PUT,DELETE  /wizard/v1/attention-votes/{id}                  stable       -   turn,agent
-GET             /wizard/v1/attention                              proposed     -   -
-POST            /wizard/v1/attention/presence                     proposed     -   -
-GET             /wizard/v1/attention/feed                         proposed     -   -
+GET             /wizard/v1/attention                              stable       -   -
+POST            /wizard/v1/attention/presence                     stable       -   -
+GET             /wizard/v1/attention/feed                         stable       -   -
 POST            /wizard/v1/thread-done                            stable       ux  thread,agent
 GET,POST        /wizard/v1/schedules                              proposed     -   -
 PATCH,DELETE    /wizard/v1/schedules/{id}                         proposed     -   -
