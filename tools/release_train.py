@@ -747,6 +747,14 @@ def stage_mirror(wt: Path, mwt: Path, V: str) -> list[str]:
     return gap
 
 
+def mirror_base(mwt: Path) -> str:
+    """The App Manager commit the mirror commit in `mwt` was made on (its parent). wizard-os#1110: the cut used the
+    App Manager clone's origin/main instead, which ride_alongs() had fetched forward after the worktree was made, so
+    verify_mirror diffed against a newer main, saw that main's own new files as the mirror's changes ("wam/...: outside
+    releases/", 0.3.500 / wizard-app-manager#1159) and stopped the train with the mirror unmerged."""
+    return sh(["git", "-C", str(mwt), "rev-parse", "HEAD~1"]).strip()
+
+
 MIRROR_BRANCH = re.compile(r"^release/(.+)-mirror-train$")
 
 
@@ -800,7 +808,7 @@ def finish_mirror(work: Path, step, min_age: float = 0) -> dict:
             + f"`releases/{V}.json` sha256 `{sha(rel)}`. Finished by a later run of the release train (wizard-os#1110): "
             f"the run that cut {V} stopped before its mirror merged. Merged on the automated `{MIRROR_STATUS}` check "
             f"(DECISIONS #96 as amended).\n\nRollback: `releases/latest` back to {have}.")
-    mbase = sh(["git", "-C", str(wam), "rev-parse", "origin/main"]).strip()
+    mbase = mirror_base(mwt)
     url = open_and_merge(WAM, mwt, f"release/{V}-mirror-train", f"Maintenance: mirror WizardOS {V} onto latest (release train)",
                          body, "tier: maintenance", need_checks=True, verify=lambda n, h: verify_mirror(wam, wos, mbase, n, h))
     step(f"mirror merged {url} ({WAM} latest {have} -> {V})")
@@ -1230,7 +1238,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
                      + f"`releases/{V}.json` sha256 `{sha(rel_json)}`. Stable unchanged ({stable}). Merged on the automated "
                      f"`{MIRROR_STATUS}` check (DECISIONS #96 as amended).\n\nRollback: "
                      f"`releases/latest` back to {latest}.")
-            mbase = sh(["git", "-C", str(wam), "rev-parse", "origin/main"]).strip()
+            mbase = mirror_base(mwt)
             rep["mirror_pr"] = open_and_merge(WAM, mwt, f"release/{V}-mirror-train",
                                               f"Maintenance: mirror WizardOS {V} onto latest (release train)", mbody,
                                               "tier: maintenance", need_checks=True,
@@ -1350,7 +1358,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     sh(["git", "-C", str(mwt), "checkout", "-q", "-B", f"promote/{V}-mirror-train"])
     sh(["git", *IDENTITY, "-C", str(mwt), "add", "releases"])
     sh(["git", *IDENTITY, "-C", str(mwt), "commit", "-qm", f"Mirror stable {V} (release train)"], env={"LEFTHOOK": "0"})
-    pbase = sh(["git", "-C", str(wam), "rev-parse", "origin/main"]).strip()
+    pbase = mirror_base(mwt)
     rep["promote_mirror_pr"] = open_and_merge(WAM, mwt, f"promote/{V}-mirror-train",
                                               f"Maintenance: mirror WizardOS stable {V} (release train, {cls})",
                                               body.replace("promote **", "mirror stable **"), "tier: maintenance",

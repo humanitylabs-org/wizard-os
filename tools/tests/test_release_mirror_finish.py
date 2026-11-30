@@ -126,6 +126,33 @@ class FinishMirror(unittest.TestCase):
         self.assertEqual(got["version"], "0.3.499")
 
 
+class MirrorBase(unittest.TestCase):
+    def test_the_mirror_is_checked_against_the_main_it_was_made_on(self):
+        # 0.3.500: the App Manager main moved (ride_alongs fetched it) between making the mirror and checking it; the
+        # check diffed against the newer main and refused the mirror for that main's own files.
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            wam = make_repo(root, "wizard-app-manager", {"releases/latest": "0.3.499\n", "app.py": "a\n"})
+            made_on = git(wam, "rev-parse", "origin/main").strip()
+            mwt = rt.worktree(wam, root / "mwt")
+            (mwt / "releases" / "latest").write_text("0.3.500\n")
+            git(mwt, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "mirror")
+            src = root / "wizard-app-manager-src"            # main moves on with a code change
+            (src / "app.py").write_text("b\n")
+            git(src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "code")
+            git(wam, "fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*")
+            self.assertNotEqual(git(wam, "rev-parse", "origin/main").strip(), made_on)
+            base = rt.mirror_base(mwt)
+            self.assertEqual(base, made_on)
+            changed = git(mwt, "diff", "--name-only", base, "HEAD").split()
+            self.assertEqual(changed, ["releases/latest"])
+
+    def test_no_mirror_check_uses_the_moving_main(self):
+        src = (HERE.parent / "release_train.py").read_text()
+        self.assertEqual(src.count("base = mirror_base(mwt)"), 3)     # cut, finish-mirror, promote
+        self.assertNotIn('base = sh(["git", "-C", str(wam), "rev-parse", "origin/main"])', src)
+
+
 class CloseReplaced(unittest.TestCase):
     def test_only_older_cut_mirrors_are_closed(self):
         prs = [{"number": 1153, "headRefName": "release/0.3.496-mirror-train", "url": "u1153"},
