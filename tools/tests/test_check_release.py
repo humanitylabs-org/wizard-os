@@ -235,6 +235,67 @@ class HermesForkCandidate(unittest.TestCase):
         self.assertEqual(before, {n: (ROOT / "releases" / n).read_text() for n in ("latest", "stable")})
 
 
+UPSTREAM_V0233 = "caafe5389ae585ef77387a962aee05b1bcf17029"   # NousResearch/hermes-agent v0.23.3
+
+
+class HermesPinBumpNeedsForkBuild(unittest.TestCase):
+    """wizard-os#726 (James, 30 Nov 2026): a release that moves the Hermes pin ships with its fork build record."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.rel = Path(self.tmp.name) / "releases"
+        self.rel.mkdir()
+        # The real bump: 0.3.465 ran v2026.9.24, 0.3.466 moved to v0.23.3. Replay it as 0.3.900 -> 0.3.901.
+        self.write("0.3.900", json.loads((ROOT / "releases" / "0.3.465.json").read_text()))
+        self.write("0.3.901", json.loads((ROOT / "releases" / "0.3.466.json").read_text()))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, version, rel):
+        rel["version"] = version
+        (self.rel / f"{version}.json").write_text(json.dumps(rel))
+
+    def candidate(self, fork_commit=UPSTREAM_V0233):
+        p = subprocess.run([sys.executable, str(HERE.parent / "hermes_fork_candidate.py"),
+                            "--base", str(ROOT / "releases" / "0.3.466.json"), "--base-tag", "v0.23.3",
+                            "--base-commit", UPSTREAM_V0233, "--fork-commit", fork_commit,
+                            "--digest", "sha256:" + "cd" * 32,
+                            "--ci-run", "https://github.com/humanitylabs-org/hermes-agent/actions/runs/1",
+                            "--test-record", "docs/acceptance/hermes-v0.23.3.md", "--out-dir", str(self.rel / "candidates")],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return json.loads(Path(p.stdout.strip()).read_text())
+
+    def test_a_pin_bump_without_a_fork_build_fails(self):
+        p = run(str(self.rel / "0.3.901.json"), "--offline")
+        self.assertEqual(p.returncode, 1, p.stdout)
+        self.assertIn("moves the Hermes pin to v0.23.3", p.stdout)
+        self.assertIn("without its fork build", p.stdout)
+
+    def test_a_pin_bump_with_its_plain_upstream_fork_build_passes(self):
+        cand = self.candidate()
+        self.assertEqual(cand["hermes"]["fork"]["repo"], "humanitylabs-org/hermes-agent")
+        self.assertEqual(cand["hermes"]["image"]["ref"], f"ghcr.io/humanitylabs-org/hermes-agent:sha-{UPSTREAM_V0233}")
+        self.assertIn("plain upstream v0.23.3, no Wizard edits", cand["about"])
+        p = run(str(self.rel / "0.3.901.json"), "--offline")
+        self.assertEqual(p.returncode, 0, p.stdout)
+
+    def test_a_fork_build_with_wizard_edits_does_not_count(self):
+        self.candidate(fork_commit="1" * 40)
+        p = run(str(self.rel / "0.3.901.json"), "--offline")
+        self.assertEqual(p.returncode, 1, p.stdout)
+
+    def test_same_pin_as_the_release_before_needs_nothing(self):
+        self.write("0.3.902", json.loads((ROOT / "releases" / "0.3.466.json").read_text()))
+        self.assertEqual(run(str(self.rel / "0.3.902.json"), "--offline").returncode, 0)
+
+    def test_releases_up_to_the_rule_are_history(self):
+        self.write("0.3.400", json.loads((ROOT / "releases" / "0.3.465.json").read_text()))
+        self.write("0.3.401", json.loads((ROOT / "releases" / "0.3.466.json").read_text()))
+        self.assertEqual(run(str(self.rel / "0.3.401.json"), "--offline").returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
 

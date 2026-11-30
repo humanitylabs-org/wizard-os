@@ -3,7 +3,7 @@
 
     python3 tools/hermes_fork_candidate.py --fork-commit <40-hex> --digest sha256:<64-hex> \\
         --ci-run https://github.com/<fork>/actions/runs/<id> --test-record <forum run link or docs/acceptance/...> \\
-        [--base releases/<version>.json] [--base-tag v0.22.7] [--fork-repo defleur-agents/hermes-agent] \\
+        [--base releases/<version>.json] [--base-tag v0.23.3] [--fork-repo humanitylabs-org/hermes-agent] \\
         [--agent-repo owner/name --agent-commit <40-hex> --agent-index-version <v>]
 
 The candidate copies the base snapshot (default: what releases/latest names), swaps its `hermes` block for the
@@ -23,7 +23,8 @@ import check_release
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASES = ROOT / "releases"
-FORK_REPO = "defleur-agents/hermes-agent"
+FORK_REPO = "humanitylabs-org/hermes-agent"   # James, 30 Nov 2026 (wizard-os#726)
+BASE_TAG = "v0.23.3"   # the upstream release the current Hermes lock pins
 
 
 def upstream_commit(tag: str) -> str:
@@ -41,12 +42,15 @@ def build(base: dict, a: argparse.Namespace) -> dict:
     rel["channel"] = check_release.CANDIDATE
     rel["version"] = f"{base['version']}-hermes-fork.{a.n}"
     rel["name"] = f"WizardOS {rel['version']}: {base['version']} with the Hermes fork {a.fork_commit[:10]} (candidate)"
-    rel["about"] = (f"Candidate only (wizard-os#723): {base['version']} with Hermes from the WizardOS fork "
-                    f"{a.fork_repo}@{a.fork_commit[:10]} (upstream {a.base_tag} plus Wizard's local edits). "
+    base_commit = a.base_commit or upstream_commit(a.base_tag)
+    what = (f"plain upstream {a.base_tag}, no Wizard edits" if a.fork_commit == base_commit
+            else f"upstream {a.base_tag} plus Wizard's local edits")
+    rel["about"] = (f"Candidate only (wizard-os#723, #726): {base['version']} with Hermes built in the WizardOS fork "
+                    f"{a.fork_repo}@{a.fork_commit[:10]} ({what}). "
                     "Not latest, not stable: Telos first, then Miguel and the testers, soak, then James's yes.")
     rel["hermes"] = {
         "tag": a.base_tag,
-        "commit": a.base_commit or upstream_commit(a.base_tag),
+        "commit": base_commit,
         "fork": {"repo": a.fork_repo, "branch": a.fork_branch, "tag": tag, "commit": a.fork_commit},
         "image": {"ref": f"ghcr.io/{owner}/hermes-agent:{tag}", "digest": a.digest, "commit": a.fork_commit,
                   "architectures": ["amd64", "arm64"], "ci_run": a.ci_run},
@@ -65,7 +69,7 @@ def build(base: dict, a: argparse.Namespace) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", help="base snapshot (default: the release releases/latest names)")
-    ap.add_argument("--base-tag", default="v0.22.7", help="upstream tag the fork's main is built on")
+    ap.add_argument("--base-tag", default=BASE_TAG, help="upstream tag the image is built from")
     ap.add_argument("--base-commit", help="its commit (default: resolved upstream with gh)")
     ap.add_argument("--fork-repo", default=FORK_REPO)
     ap.add_argument("--fork-branch", default="main")

@@ -114,8 +114,9 @@ reads the `hermes-agent` app's `image/Dockerfile` at its pinned commit to prove 
 
 ## Hermes fork candidates (wizard-os#723)
 
-The WizardOS Hermes fork ([`defleur-agents/hermes-agent`](https://github.com/defleur-agents/hermes-agent),
-DECISIONS #116) is upstream plus Wizard's local edits, built into its own image. A snapshot that runs it is a
+The WizardOS Hermes fork ([`humanitylabs-org/hermes-agent`](https://github.com/humanitylabs-org/hermes-agent),
+DECISIONS #116, #118) builds one plain upstream release, with no Wizard edits, into its own image so the build and
+its provenance are ours. A snapshot that runs it is a
 **candidate** first: it sits in `releases/candidates/<base>-hermes-fork.<n>.json`, carries
 `"channel": "candidate"` and a pre-release version, and neither `releases/latest` nor `releases/stable` may name
 it. Nothing installs a candidate; it is what Telos, then Miguel and the testers, try before James's yes. The
@@ -125,31 +126,38 @@ any normal release, so moving installs to the fork stays one reviewed lock chang
 ```json
 "channel": "candidate",
 "hermes": {
-  "tag": "v0.22.7",
-  "commit": "b200f5bc60e31588ba2cb60e288029c4a54ba5fa",
-  "fork": {"repo": "defleur-agents/hermes-agent", "branch": "main",
-           "tag": "sha-<fork commit>", "commit": "<fork commit>"},
-  "image": {"ref": "ghcr.io/defleur-agents/hermes-agent:sha-<fork commit>", "digest": "sha256:<multi-arch>",
-            "commit": "<fork commit>", "architectures": ["amd64", "arm64"],
-            "ci_run": "https://github.com/defleur-agents/hermes-agent/actions/runs/<id>"},
+  "tag": "v0.23.3",
+  "commit": "caafe5389ae585ef77387a962aee05b1bcf17029",
+  "fork": {"repo": "humanitylabs-org/hermes-agent", "branch": "main",
+           "tag": "sha-<commit>", "commit": "<commit>"},
+  "image": {"ref": "ghcr.io/humanitylabs-org/hermes-agent:sha-<commit>", "digest": "sha256:<multi-arch>",
+            "commit": "<commit>", "architectures": ["amd64", "arm64"],
+            "ci_run": "https://github.com/humanitylabs-org/hermes-agent/actions/runs/<id>"},
   "test_record": "<forum test run link, or docs/acceptance/hermes-<tag>.md>",
   "rollback": {"tag": "v2026.9.24", "commit": "f97608f…", "image": {"ref": "docker.io/nousresearch/hermes-agent:v2026.9.24", "digest": "sha256:fca358f…"}}
 }
 ```
 
 `tag`/`commit` are the **upstream base** release; `fork` is the fork commit the image was built from, and
-`image.commit` must equal it. `test_record` must be a real record (a fork pin can't be `none: …`). `rollback` is
+`image.commit` must equal it. With no Wizard edits (DECISIONS #118) the fork commit **is** the upstream tag's commit. `test_record` must be a real record (a fork pin can't be `none: …`). `rollback` is
 the pin to go back to (normally the base snapshot's). Online, the checker also proves the fork commit is on its
 branch, the GHCR digest exists, both architectures' `org.opencontainers.image.revision` equal the fork commit, and
 the pinned `hermes-agent` recipe builds `FROM <image ref>@<digest>`. A still-private image fails the digest check
 until it is made public, as everything a fresh install downloads must be.
 
-- Build the image: copy [`tools/hermes-fork/image.yml`](../tools/hermes-fork/image.yml) into the fork's
-  `.github/workflows/`; each run's summary prints the digest and the next command.
+- Build the image: [`tools/hermes-fork/image.yml`](../tools/hermes-fork/image.yml) is the fork's
+  `.github/workflows/wizard-image.yml`. Run it by hand with the upstream tag and its commit
+  (`gh workflow run wizard-image.yml -R humanitylabs-org/hermes-agent -f tag=v0.23.3 -f commit=<sha>`); it refuses a
+  commit the upstream tag does not name, and its summary prints the digest and the next command.
 - Write the candidate: `python3 tools/hermes_fork_candidate.py --fork-commit <sha> --digest <digest> --ci-run <run> --test-record <link>`
   (base = what `releases/latest` names; `--agent-repo/--agent-commit` pin a recipe that builds FROM the fork image).
-- Fresh-VM run: `tools/acceptance/hermes/locked.py ghcr.io/defleur-agents/hermes-agent@<digest> nousresearch/hermes-agent@<pinned digest>`
+- Fresh-VM run: `tools/acceptance/hermes/locked.py ghcr.io/humanitylabs-org/hermes-agent@<digest> nousresearch/hermes-agent@<pinned digest>`
   (set `GHCR_TOKEN` to a `read:packages` token while the image is private).
+
+**Every pin bump has one (James, 30 Nov 2026, wizard-os#726).** A numbered release after 0.3.515 whose Hermes pin
+differs from the release before it fails `check_release.py` (offline too) unless `releases/candidates/` holds a
+candidate for the same upstream tag and commit whose fork and image commit are that upstream commit. Build, test
+and file the candidate first, then cut the release that moves the pin.
 
 ## Provenance check
 
