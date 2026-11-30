@@ -10,9 +10,9 @@
 
 For testers / For everyone (Miguel + James, Nov 2026; proposed DECISIONS amendment of #75 in docs/RELEASE_AUTOMATION.md):
 `cut` is what .github/workflows/release-cut.yml runs after any component merge to main publishes: every newer
-published Wizard UX / Agent Service main commit, and the newest green App Manager main commit (with its newest
-published image), is cut onto latest (not only Recommended fixes), mirrored, and it stops there (no rig, no
-promotion). At most one cut per MIN_CUT_INTERVAL (30 min): the workflow runs `cut --wait-deferred`, so a cut asked
+published Wizard UX / Agent Service main commit, the newest green App Manager main commit (with its newest
+published image) and the newest green Troubleshooter main commit (host tooling, no image; wizard-os#1123) is cut onto
+latest (not only Recommended fixes), mirrored, and it stops there (no rig, no promotion). At most one cut per MIN_CUT_INTERVAL (30 min): the workflow runs `cut --wait-deferred`, so a cut asked
 for sooner waits in its run until the window ends and then cuts (wizard-os#669); without the flag it ends DEFERRED. `promote-soaked` is what .github/workflows/release-promote.yml runs on a
 schedule: it takes the NEWEST release above Stable that was cut onto releases/latest >= SOAK_HOURS ago
 (promote_stable.latest_since, from the git history of releases/latest; latest itself keeps moving every ~30 min), and
@@ -28,8 +28,8 @@ passed.
 
 What `run` does, in order, and where it stops:
 
-1. Find merged PRs titled "Recommended fix…" (or labelled `tier: recommended fix`) in Wizard UX, Agent Service and
-   the App Manager that Stable's pinned commits lack. None: report "nothing to release" and stop.
+1. Find merged PRs titled "Recommended fix…" (or labelled `tier: recommended fix`) in Wizard UX, Agent Service,
+   the App Manager and the Troubleshooter that Stable's pinned commits lack. None: report "nothing to release" and stop.
 2. Pick the candidate. If `releases/latest` already carries every waiting fix, the candidate is latest itself.
    Otherwise cut the next patch release onto latest: latest's JSON with Wizard UX / Agent Service moved to the newest
    main commit whose public image published (push run green on main, multi-arch digest from the registry), and the App
@@ -80,7 +80,13 @@ WOS, WAM = f"{ORG}/wizard-os", f"{ORG}/wizard-app-manager"
 # image component -> (repo, default_apps slot that pins the same commit)
 IMAGE_COMPONENTS = {"wizard-ux": (f"{ORG}/wizard-ux", "shell"),
                     "wizard-agent-service": (f"{ORG}/wizard-agent-service", "agent-service")}
-FIX_REPOS = {**{c: r for c, (r, _) in IMAGE_COMPONENTS.items()}, "wizard-app-manager": WAM}
+# host tooling with no image, installed on each box from exactly its pinned commit (wizard-app-manager
+# `wam troubleshooter`, run by every full install and update) -> (repo, CI workflow that must be green on that main
+# commit, files the App Manager refuses a tree without). wizard-os#1123: the train never moved this pin, so from
+# 9 Nov 2026 every release kept 9088a25 and 18 merged Troubleshooter fixes reached no box.
+HOST_COMPONENTS = {"wizard-troubleshooter": (f"{ORG}/wizard-troubleshooter", "test", ("server.mjs", "bin/guardian.mjs"))}
+FIX_REPOS = {**{c: r for c, (r, _) in IMAGE_COMPONENTS.items()}, "wizard-app-manager": WAM,
+             **{c: r for c, (r, _, _) in HOST_COMPONENTS.items()}}
 PUBLISH_WORKFLOW = "Publish public image"
 WAM_IMAGE_WORKFLOW, WAM_TEST_WORKFLOW = "image", "test"     # wizard-app-manager .github/workflows/image.yml, test.yml
 MIRROR_STATUS = "release-mirror/byte-identical"
@@ -328,6 +334,26 @@ def published_wam(repo_dir: Path, latest: dict, limit: int = 40) -> dict | None:
     return None
 
 
+def published_host(comp: str, repo_dir: Path, latest: dict, limit: int = 40) -> dict | None:
+    """Host tooling (HOST_COMPONENTS, no image): the newest main commit whose CI push run is green and whose tree is
+    what the App Manager installs. None when that is latest's pin or older (nothing newer to cut), or none is green."""
+    repo, workflow, files = HOST_COMPONENTS[comp]
+    l_c = ((latest.get("components") or {}).get(comp) or {}).get("commit")
+    runs = gh_json(["run", "list", "-R", repo, "--workflow", workflow, "--branch", "main", "--event", "push",
+                    "-L", str(limit), "--json", "headSha,conclusion,status,url"])
+    for r in runs:
+        sha = r.get("headSha") or ""
+        if r.get("conclusion") != "success" or not is_ancestor(repo_dir, sha, "origin/main"):
+            continue
+        if any(subprocess.run(["git", "-C", str(repo_dir), "cat-file", "-e", f"{sha}:{f}"],
+                              capture_output=True).returncode for f in files):
+            continue
+        if l_c and (sha == l_c or is_ancestor(repo_dir, sha, l_c)):
+            return None
+        return {"commit": sha, "ci_run": r.get("url", "")}
+    return None
+
+
 def last_cut_age(wos: Path, now: float | None = None) -> float | None:
     """Seconds since releases/latest last changed on wizard-os main (the last For testers cut)."""
     t = sh(["git", "-C", str(wos), "log", "-1", "--format=%ct", "origin/main", "--", "releases/latest"]).strip()
@@ -347,8 +373,11 @@ def plan(work: Path, any_merge: bool = False) -> dict:
     out: dict = {"stable": stable, "latest": latest, "components": {}, "waiting_fixes": [], "manual": [],
                  "unpublished": [], "moves": {}}
     for comp, repo in FIX_REPOS.items():
+        if comp in HOST_COMPONENTS and comp not in L["components"]:
+            continue          # a release that never pinned it: boxes follow its main already (pinned_source)
         d = clone(repo, work)
-        s_c, l_c = S["components"][comp]["commit"], L["components"][comp]["commit"]
+        l_c = L["components"][comp]["commit"]
+        s_c = (S["components"].get(comp) or {}).get("commit") or l_c
         base = s_c if is_ancestor(d, s_c, "origin/main") else \
             sh(["git", "-C", str(d), "merge-base", s_c, "origin/main"]).strip()   # stable pinned a maintenance branch
         fixes = [x for x in merged_prs(repo, d, base, "origin/main") if tier(x) == "fix" and not is_ancestor(d, x["commit"], s_c)]
@@ -364,8 +393,8 @@ def plan(work: Path, any_merge: bool = False) -> dict:
                 out["moves"][comp] = pub
             out["unpublished"] += [f"{repo}#{x['number']} {x['title']} (image not published yet)"
                                    for x in missing if x not in ready]
-        elif missing:   # the App Manager: its newest green main commit + newest published image
-            pub = published_wam(d, L)
+        elif missing:   # the App Manager: its newest green main commit + newest published image; host tooling: green main
+            pub = published_wam(d, L) if comp == "wizard-app-manager" else published_host(comp, d, L)
             info["published"] = pub
             ready = [x for x in missing if pub and is_ancestor(d, x["commit"], pub["commit"])]
             if ready:
@@ -375,7 +404,8 @@ def plan(work: Path, any_merge: bool = False) -> dict:
         out["waiting_fixes"] += [f"{repo}#{x['number']} {x['title']}" for x in on_latest + ready]
         out["components"][comp] = info
         if any_merge and comp not in out["moves"]:
-            pub = info.get("published") or (published(repo, d) if comp in IMAGE_COMPONENTS else published_wam(d, L))
+            pub = info.get("published") or (published(repo, d) if comp in IMAGE_COMPONENTS else published_wam(d, L)
+                                            if comp == "wizard-app-manager" else published_host(comp, d, L))
             if pub and pub["commit"] != l_c and not is_ancestor(d, pub["commit"], l_c):
                 out["moves"][comp] = pub
     # A lock move alone (James moved the Hermes pin) is cut too, with no component move (wizard-app-manager#856).
@@ -436,9 +466,16 @@ def candidate_json(L: dict, version: str, moves: dict, stable: str, notes: list[
         repo, slot = IMAGE_COMPONENTS.get(comp) or (FIX_REPOS[comp], None)
         old = d["components"][comp]["commit"]
         mine = [n for n in notes if n.startswith(repo + "#")]
+        host = ("Host tooling, no image: installed by `wam troubleshooter` from exactly this commit. "
+                if comp in HOST_COMPONENTS else "")
         d["components"][comp].update(commit=pub["commit"], branch="main",
-                                     note=f"Official main at {pub['commit'][:8]} (release train)"
+                                     note=f"{host}Official main at {pub['commit'][:8]} (release train)"
                                           + (": carries " + "; ".join(mine) if mine else ""))
+        label = {"wizard-ux": "Wizard UX", "wizard-agent-service": "Agent Service",
+                 "wizard-troubleshooter": "Troubleshooter"}.get(comp, "App Manager")
+        if comp in HOST_COMPONENTS:
+            names.append(f"{label} {old[:8]} -> {pub['commit'][:8]}")
+            continue
         im = d["images"][comp]
         im.update(ref=pub["ref"], digest=pub["digest"], ci_run=pub["ci_run"], architectures=pub["architectures"])
         for k in ("source_commit", "image_inputs", "note"):
@@ -447,7 +484,6 @@ def candidate_json(L: dict, version: str, moves: dict, stable: str, notes: list[
             im.update(source_commit=pub["source_commit"], image_inputs=pub["image_inputs"])
         if slot and slot in d.get("default_apps", {}) and d["default_apps"][slot]:
             d["default_apps"][slot]["commit"] = pub["commit"]
-        label = {"wizard-ux": "Wizard UX", "wizard-agent-service": "Agent Service"}.get(comp, "App Manager")
         names.append(f"{label} {old[:8]} -> {pub['commit'][:8]}")
     # The Hermes recipe follows the shared lock, which only James moves (DECISIONS #74): without this every cut copied
     # latest's recipe forward and a lock move never reached a release (wizard-app-store#92).
@@ -498,9 +534,15 @@ def follow_repo_moves(d: dict, lookup=current_repo) -> list[str]:
 
 def ride_alongs(work: Path, S: dict, C: dict) -> tuple[str, list[str], list[dict]]:
     """Every change Stable -> candidate, and the honest classification."""
-    items, prs = [], []
+    items, prs, feature = [], [], False
     for comp, repo in FIX_REPOS.items():
-        s_c, c_c = S["components"][comp]["commit"], C["components"][comp]["commit"]
+        s_row, c_row = S["components"].get(comp), C["components"].get(comp)
+        if not s_row or not c_row:
+            if s_row != c_row:      # pinned on one side only (host tooling added or dropped)
+                items.append(f"{comp} {str((s_row or {}).get('commit'))[:8]} -> {str((c_row or {}).get('commit'))[:8]}")
+                feature = True
+            continue
+        s_c, c_c = s_row["commit"], c_row["commit"]
         if s_c == c_c:
             continue
         d = clone(repo, work)
@@ -509,7 +551,7 @@ def ride_alongs(work: Path, S: dict, C: dict) -> tuple[str, list[str], list[dict
         prs += got
         if not got:
             items.append(f"{comp} {s_c[:8]} -> {c_c[:8]} (no PR merges on the first-parent line: maintenance branch)")
-    feature = any(tier(p) == "feature" for p in prs) or any(i.startswith("wizard-app-manager") for i in items)
+    feature = feature or any(tier(p) == "feature" for p in prs) or any(i.startswith("wizard-app-manager") for i in items)
     for key in sorted(set(S) | set(C)):
         if key in ("version", "name", "date", "about", "notes", "components", "images"):
             continue
@@ -957,6 +999,8 @@ def hotfixes_between(old: dict, new: dict | None) -> list[dict]:
     out = []
     for h in hotfix_prs():
         comp = next(c for c, r in FIX_REPOS.items() if r == h["repo"])
+        if comp in HOST_COMPONENTS and (comp not in old["components"] or (new and comp not in new["components"])):
+            continue
         old_pin = old["components"][comp]["commit"]
         new_pin = new["components"][comp]["commit"] if new else "main"
         if contains(h["repo"], new_pin, h["commit"]) and not contains(h["repo"], old_pin, h["commit"]):
