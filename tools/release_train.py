@@ -130,6 +130,14 @@ def run_deadline() -> float:
     return RUN_STARTED + RUN_BUDGET_S
 
 
+def restart_run_budget() -> None:
+    """Start the run budget again. A deferred cut sleeps up to MIN_CUT_INTERVAL before it does any work; counting that
+    sleep against the budget left the mirror PR no time at all, so the train stopped on it the moment it opened and
+    For testers boxes stayed on the previous release (0.3.496-0.3.499, wizard-os#1110)."""
+    global RUN_STARTED
+    RUN_STARTED = time.time()
+
+
 # ---------------------------------------------------------------- repos
 
 
@@ -565,8 +573,8 @@ def open_and_merge(repo: str, wt: Path, branch: str, title: str, body: str, labe
     n = url.rstrip("/").rsplit("/", 1)[1]
     sh(["gh", "api", "-X", "POST", f"repos/{repo}/issues/{n}/labels", "-f", f"labels[]={label}"], check=False)
     head = sh(["git", "-C", str(wt), "rev-parse", "HEAD"]).strip()
+    opened = time.time()
     deadline = min(time.time() + timeout, run_deadline())
-    budget_cut = deadline < time.time() + timeout     # the run budget, not this PR's own timeout, ends the wait
     if verify:
         verify(n, head)          # raises Stop (and posts a failure status) unless byte-identical
     while need_checks:
@@ -594,8 +602,8 @@ def open_and_merge(repo: str, wt: Path, branch: str, title: str, body: str, labe
                 raise Stop(f"{url}: {MIRROR_STATUS} is not green on {head[:8]}")
             break
         if time.time() > deadline:
-            raise Stop(f"{url}: the run's time budget ran out while its checks were running" if budget_cut
-                       else f"{url}: checks still running after {timeout // 60:.0f} min")
+            raise Stop(f"{url}: checks still running after {(time.time() - opened) / 60:.0f} min (run budget ends "
+                       f"{max(run_deadline() - opened, 0) / 60:.0f} min after this PR opened)")
     merge_pr(repo, n, head)
     return url
 
@@ -1079,26 +1087,21 @@ def wait_out_cut_window(work: Path, age: float, step) -> list:
     """Sleep until MIN_CUT_INTERVAL has passed since the last cut, then return (wizard-os#669: a deferred cut used to
     wait for a sweep gated on a repo variable the builder app can't write, so it waited for the daily cut). Checks for
     a waiting hotfix every CUT_WAIT_POLL seconds and returns it at once, so the hotfix lane still skips the wait.
-    wizard-os#1110: the wait ends on the clock too (the hotfix lookups between naps once stretched "29 min" to 73), and
-    the time spent here is given back to the run budget, so the cut's mirror PR still gets its checks and its merge."""
-    global RUN_STARTED
+    wizard-os#1110: the wait ends on the clock too (the hotfix lookups between naps once stretched "29 min" to 73, which
+    with the restarted run budget would run past the job's timeout)."""
     left = MIN_CUT_INTERVAL - age + CUT_WAIT_MARGIN
-    began = time.time()
-    end = began + max(left, 0)
+    end = time.time() + max(left, 0)
     step(f"the last For testers cut was {age / 60:.0f} min ago (at most one per {MIN_CUT_INTERVAL // 60} min); "
          f"waiting {max(left, 0) / 60:.0f} min, then cutting whatever is newer")
-    try:
-        while left > 0 and time.time() < end:
-            nap = min(CUT_WAIT_POLL, left, max(end - time.time(), 0))
-            time.sleep(nap)
-            left -= nap
-            if left > 0 and time.time() < end:
-                hf = pending_hotfixes(clone(WOS, work))
-                if hf:
-                    return hf
-        return []
-    finally:
-        RUN_STARTED += max(time.time() - began, 0)
+    while left > 0 and time.time() < end:
+        nap = min(CUT_WAIT_POLL, left, max(end - time.time(), 0))
+        time.sleep(nap)
+        left -= nap
+        if left > 0 and time.time() < end:
+            hf = pending_hotfixes(clone(WOS, work))
+            if hf:
+                return hf
+    return []
 
 
 def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_track: bool = False,
@@ -1122,6 +1125,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
             step(f"hotfix lane: {_hf_names(hf)} waiting; cutting now (skips the {MIN_CUT_INTERVAL // 60}-min limit)")
         elif age is not None and age < MIN_CUT_INTERVAL and wait_deferred:
             hf = wait_out_cut_window(work, age, step)
+            restart_run_budget()
             if hf:
                 rep["hotfixes"] = hf
                 step(f"hotfix lane: {_hf_names(hf)} waiting; cutting now")

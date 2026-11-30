@@ -146,7 +146,7 @@ class CloseReplaced(unittest.TestCase):
 
 
 class CutWindowWait(unittest.TestCase):
-    def test_the_wait_ends_on_the_clock_and_gives_its_time_back_to_the_budget(self):
+    def test_the_wait_ends_on_the_clock(self):
         # Each hotfix lookup takes 10 minutes of wall time (the slow GraphQL calls of the #1156 run).
         clock = [1_000_000.0]
         sleep = lambda s: clock.__setitem__(0, clock[0] + s)                       # noqa: E731
@@ -154,7 +154,6 @@ class CutWindowWait(unittest.TestCase):
         def slow_lookup(_):
             clock[0] += 600
             return []
-        start_budget = rt.run_deadline()
         with mock.patch.object(rt.time, "time", side_effect=lambda: clock[0]), \
                 mock.patch.object(rt.time, "sleep", side_effect=sleep), \
                 mock.patch.object(rt, "clone", return_value=Path("/synthetic")), \
@@ -164,10 +163,8 @@ class CutWindowWait(unittest.TestCase):
             waited = clock[0] - began
         window = rt.MIN_CUT_INTERVAL - 600.0 + rt.CUT_WAIT_MARGIN
         self.assertLess(waited, window + 601)        # at most one lookup past the window, not 2-3x the window
-        self.assertAlmostEqual(rt.run_deadline() - start_budget, waited)   # the wait did not eat the run budget
-        rt.RUN_STARTED -= waited
 
-    def test_a_spent_budget_says_so_instead_of_sixty_minutes(self):
+    def test_a_spent_budget_says_so(self):
         with mock.patch.object(rt, "sh", side_effect=lambda c, **k: "abc\n" if "rev-parse" in c else
                                "https://github.com/o/r/pull/9\n"), \
                 mock.patch.object(rt, "existing_pr", return_value=None), \
@@ -177,7 +174,7 @@ class CutWindowWait(unittest.TestCase):
                     {"name": "test", "status": "IN_PROGRESS", "conclusion": None}]}):
             with self.assertRaises(rt.Stop) as e:
                 rt.open_and_merge("o/r", Path("/synthetic"), "b", "t", "body", "l", need_checks=True)
-        self.assertIn("time budget ran out", str(e.exception))
+        self.assertIn("run budget ends", str(e.exception))
 
 
 class CutRunsFinishTheMirrorFirst(unittest.TestCase):

@@ -957,3 +957,22 @@ class HotfixLane(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeferredCutBudgetTest(unittest.TestCase):
+    def test_waiting_out_the_cut_window_restarts_the_run_budget(self):
+        # wizard-os#1110: the 30-min wait ate the budget, so the mirror PR stopped at once and never merged.
+        src = (Path(__file__).resolve().parents[1] / "release_train.py").read_text()
+        i = src.index("hf = wait_out_cut_window(work, age, step)")
+        self.assertIn("restart_run_budget()", src[i:i + 120])
+
+    def test_restart_run_budget_moves_the_deadline(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rt_budget", Path(__file__).resolve().parents[1] / "release_train.py")
+        rt = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rt)
+        rt.RUN_STARTED = 0.0
+        self.assertLess(rt.run_deadline(), 10_000)
+        rt.restart_run_budget()
+        self.assertGreater(rt.run_deadline(), rt.time.time() + rt.RUN_BUDGET_S - 5)
+
