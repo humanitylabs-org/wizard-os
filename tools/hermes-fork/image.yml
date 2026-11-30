@@ -165,10 +165,10 @@ jobs:
             echo
             echo "- ref: \`$tag\`"
             echo "- digest: \`$digest\`"
-            echo "- upstream: \`$TAG\` = \`$COMMIT\` (NousResearch/hermes-agent)"
+            echo "- upstream: \`${TAG:-<upstream tag>}\` = \`$COMMIT\` (NousResearch/hermes-agent)"
             echo "- source-revision (amd64 + arm64): \`$COMMIT\`"
             echo
             echo "Candidate snapshot (in wizard-os):"
             echo
-            echo "\`python3 tools/hermes_fork_candidate.py --fork-repo $GITHUB_REPOSITORY --base-tag $TAG --fork-commit $COMMIT --digest $digest --ci-run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID --test-record <acceptance record>\`"
+            echo "\`python3 tools/hermes_fork_candidate.py --fork-repo $GITHUB_REPOSITORY --base-tag ${TAG:-<upstream tag>} --fork-commit $COMMIT --digest $digest --ci-run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID --test-record <acceptance record>\`"
           } >> "$GITHUB_STEP_SUMMARY"
