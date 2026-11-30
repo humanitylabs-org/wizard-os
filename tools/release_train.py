@@ -721,6 +721,102 @@ def verify_mirror(wam_dir: Path, wos_dir: Path, base: str, n: str, head: str) ->
     return proofs
 
 
+def stage_mirror(wt: Path, mwt: Path, V: str) -> list[str]:
+    """Commit, in the App Manager worktree `mwt` (on a fresh main), the mirror of wizard-os release V from the wizard-os
+    worktree `wt`: V.json, releases/latest and their provenance lines, plus every older release an earlier mirror PR
+    never landed (mirror_gap). Returns that gap, oldest first."""
+    rel = wt / "releases"
+    gap = mirror_gap(rel, mwt / "releases", V)
+    for g in gap:
+        shutil.copyfile(rel / f"{g}.json", mwt / "releases" / f"{g}.json")
+        with open(mwt / "releases" / "README.md", "a") as f:
+            f.write(f"\n## {g} provenance\n\nCanonical: wizard-os releases/{g}.json (release train, gap fill). "
+                    f"SHA256: `{sha(rel / f'{g}.json')}`.\n"
+                    f"{json.loads((rel / f'{g}.json').read_text()).get('about', '')}\n"
+                    "Channel: on latest only.\n")
+    shutil.copyfile(rel / f"{V}.json", mwt / "releases" / f"{V}.json")
+    shutil.copyfile(rel / "latest", mwt / "releases" / "latest")
+    with open(mwt / "releases" / "README.md", "a") as f:
+        f.write(f"\n## {V} provenance\n\nCanonical: wizard-os releases/{V}.json (release train). "
+                f"SHA256: `{sha(rel / f'{V}.json')}`.\n{json.loads((rel / f'{V}.json').read_text()).get('about', '')}"
+                "\nChannel: on latest only.\n")
+    sh(["git", "-C", str(mwt), "checkout", "-q", "-B", f"release/{V}-mirror-train"])
+    sh(["git", *IDENTITY, "-C", str(mwt), "add", "releases"])
+    sh(["git", *IDENTITY, "-C", str(mwt), "commit", "-qm", f"Mirror {V} onto latest (release train)"],
+       env={"LEFTHOOK": "0"})
+    return gap
+
+
+def mirror_base(mwt: Path) -> str:
+    """The App Manager commit the mirror commit in `mwt` was made on (its parent). wizard-os#1110: the cut used the
+    App Manager clone's origin/main instead, which ride_alongs() had fetched forward after the worktree was made, so
+    verify_mirror diffed against a newer main, saw that main's own new files as the mirror's changes ("wam/...: outside
+    releases/", 0.3.500 / wizard-app-manager#1159) and stopped the train with the mirror unmerged."""
+    return sh(["git", "-C", str(mwt), "rev-parse", "HEAD~1"]).strip()
+
+
+MIRROR_BRANCH = re.compile(r"^release/(.+)-mirror-train$")
+
+
+def close_replaced_mirrors(V: str, merged_url: str, step) -> list[str]:
+    """Close the train's older cut-mirror PRs that the merged mirror of V replaced (they would only conflict now).
+    Best effort: a failure here never stops the train."""
+    closed = []
+    try:
+        prs = gh_json(["pr", "list", "-R", WAM, "--state", "open", "--base", "main", "--limit", "100",
+                       "--json", "number,headRefName,url"]) or []
+    except (Stop, subprocess.TimeoutExpired, ValueError):
+        return closed
+    for pr in prs:
+        m = MIRROR_BRANCH.match(pr.get("headRefName") or "")
+        if not m or pr.get("url") == merged_url or not _key(m.group(1)) <= _key(V):
+            continue
+        sh(["gh", "pr", "close", str(pr["number"]), "-R", WAM, "--delete-branch", "--comment",
+            f"Replaced by {merged_url}: the App Manager mirror now carries every release up to {V} "
+            "(release train, wizard-os#1110)."], check=False)
+        closed.append(f"#{pr['number']}")
+    if closed:
+        step(f"closed replaced mirror PRs: {', '.join(closed)}")
+    return closed
+
+
+MIRROR_STALE_S = 900     # the mirror sweep only touches a mirror whose cut is this old (a running cut mirrors in ~5 min)
+
+
+def finish_mirror(work: Path, step, min_age: float = 0) -> dict:
+    """wizard-os#1110: a mirror PR whose run stopped (its run budget was spent) stayed open, green and unmerged, and no
+    later run looked at it again while wizard-os had nothing newer to cut, so For testers boxes kept seeing the old
+    latest. Every cut run first checks: when the App Manager's releases/latest is older than wizard-os's, rebuild that
+    mirror on the App Manager's main (reusing the open PR), prove it byte-identical, wait for its checks and merge it.
+    Returns what it did; raises Stop when it could not."""
+    wos, wam = clone(WOS, work), clone(WAM, work)
+    V = show(wos, "origin/main", "releases/latest").strip()
+    have = show(wam, "origin/main", "releases/latest").strip()
+    if not VERSION.fullmatch(V) or _key(have) >= _key(V):
+        return {}
+    age = last_cut_age(wos)
+    if min_age and age is not None and age < min_age:
+        step(f"mirror behind ({have} < {V}) but {V} was cut {age / 60:.0f} min ago; its own run is still mirroring it")
+        return {}
+    step(f"mirror behind: {WAM} serves {have} on latest, wizard-os latest is {V}; finishing that mirror first")
+    wt = worktree(wos, work / "wt-wizard-os")
+    mwt = worktree(wam, work / "wt-wizard-app-manager")
+    gap = stage_mirror(wt, mwt, V)
+    rel = wt / "releases" / f"{V}.json"
+    body = (f"Maintenance: mirror **{V}** onto latest, byte-identical to canonical (wizard-os releases/{V}.json). "
+            + (f"Also mirrors {', '.join(gap)}, which earlier mirror PRs never landed. " if gap else "")
+            + f"`releases/{V}.json` sha256 `{sha(rel)}`. Finished by a later run of the release train (wizard-os#1110): "
+            f"the run that cut {V} stopped before its mirror merged. Merged on the automated `{MIRROR_STATUS}` check "
+            f"(DECISIONS #96 as amended).\n\nRollback: `releases/latest` back to {have}.")
+    mbase = mirror_base(mwt)
+    url = open_and_merge(WAM, mwt, f"release/{V}-mirror-train", f"Maintenance: mirror WizardOS {V} onto latest (release train)",
+                         body, "tier: maintenance", need_checks=True, verify=lambda n, h: verify_mirror(wam, wos, mbase, n, h))
+    step(f"mirror merged {url} ({WAM} latest {have} -> {V})")
+    close_replaced_mirrors(V, url, step)
+    wait_public(f"{V}.json", sha(rel))
+    return {"version": V, "was": have, "pr": url, "gap": gap}
+
+
 def served(name: str, sha256: str) -> bool:
     """Does the public installer mirror serve releases/<name> with exactly this content?"""
     try:
@@ -998,15 +1094,18 @@ def hotfix_due_by_cut(stable: str, latest: str, wos: Path, need: float) -> tuple
 def wait_out_cut_window(work: Path, age: float, step) -> list:
     """Sleep until MIN_CUT_INTERVAL has passed since the last cut, then return (wizard-os#669: a deferred cut used to
     wait for a sweep gated on a repo variable the builder app can't write, so it waited for the daily cut). Checks for
-    a waiting hotfix every CUT_WAIT_POLL seconds and returns it at once, so the hotfix lane still skips the wait."""
+    a waiting hotfix every CUT_WAIT_POLL seconds and returns it at once, so the hotfix lane still skips the wait.
+    wizard-os#1110: the wait ends on the clock too (the hotfix lookups between naps once stretched "29 min" to 73, which
+    with the restarted run budget would run past the job's timeout)."""
     left = MIN_CUT_INTERVAL - age + CUT_WAIT_MARGIN
+    end = time.time() + max(left, 0)
     step(f"the last For testers cut was {age / 60:.0f} min ago (at most one per {MIN_CUT_INTERVAL // 60} min); "
          f"waiting {max(left, 0) / 60:.0f} min, then cutting whatever is newer")
-    while left > 0:
-        nap = min(CUT_WAIT_POLL, left)
+    while left > 0 and time.time() < end:
+        nap = min(CUT_WAIT_POLL, left, max(end - time.time(), 0))
         time.sleep(nap)
         left -= nap
-        if left > 0:
+        if left > 0 and time.time() < end:
             hf = pending_hotfixes(clone(WOS, work))
             if hf:
                 return hf
@@ -1021,6 +1120,12 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
                  "steps": []}
     step = lambda s: (rep["steps"].append(s), say(s))   # noqa: E731
     if mode == "cut" and not dry:
+        try:
+            done = finish_mirror(work, step)
+            if done:
+                rep["mirror_finished"] = done
+        except Stop as e:       # never blocks the cut: its own gap fill carries what this could not land
+            step(f"mirror behind and not finished this time: {e}")
         age = last_cut_age(clone(WOS, work))
         hf = pending_hotfixes(clone(WOS, work)) if age is not None and age < MIN_CUT_INTERVAL else []
         if hf:
@@ -1115,25 +1220,9 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     if p["cut"]:
         # Mirror the cut into the App Manager (the copy installers read), byte-identical. Releases an earlier,
         # stalled mirror PR never landed come along (oldest first), so the rollback target always exists.
-        gap = mirror_gap(wt / "releases", mwt / "releases", V)
-        for g in gap:
-            shutil.copyfile(wt / "releases" / f"{g}.json", mwt / "releases" / f"{g}.json")
-            with open(mwt / "releases" / "README.md", "a") as f:
-                f.write(f"\n## {g} provenance\n\nCanonical: wizard-os releases/{g}.json (release train, gap fill). "
-                        f"SHA256: `{sha(wt / 'releases' / f'{g}.json')}`.\n"
-                        f"{json.loads((wt / 'releases' / f'{g}.json').read_text()).get('about', '')}\n"
-                        "Channel: on latest only.\n")
+        gap = stage_mirror(wt, mwt, V)
         if gap:
             step(f"mirror gap fill: {', '.join(gap)} (never landed in {WAM})")
-        shutil.copyfile(rel_json, mwt / "releases" / f"{V}.json")
-        shutil.copyfile(wt / "releases" / "latest", mwt / "releases" / "latest")
-        with open(mwt / "releases" / "README.md", "a") as f:
-            f.write(f"\n## {V} provenance\n\nCanonical: wizard-os releases/{V}.json (release train). "
-                    f"SHA256: `{sha(rel_json)}`.\n{C['about']}\nChannel: on latest only.\n")
-        sh(["git", "-C", str(mwt), "checkout", "-q", "-B", f"release/{V}-mirror-train"])
-        sh(["git", *IDENTITY, "-C", str(mwt), "add", "releases"])
-        sh(["git", *IDENTITY, "-C", str(mwt), "commit", "-qm", f"Mirror {V} onto latest (release train)"],
-           env={"LEFTHOOK": "0"})
         if not dry:
             body = (f"Maintenance (release train): cut **{V}** onto latest. Stable stays {stable} until the installed "
                     f"upgrade test from {stable} passes.\n\n" + "\n".join(f"- {x}" for x in fix_notes)
@@ -1149,12 +1238,13 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
                      + f"`releases/{V}.json` sha256 `{sha(rel_json)}`. Stable unchanged ({stable}). Merged on the automated "
                      f"`{MIRROR_STATUS}` check (DECISIONS #96 as amended).\n\nRollback: "
                      f"`releases/latest` back to {latest}.")
-            mbase = sh(["git", "-C", str(wam), "rev-parse", "origin/main"]).strip()
+            mbase = mirror_base(mwt)
             rep["mirror_pr"] = open_and_merge(WAM, mwt, f"release/{V}-mirror-train",
                                               f"Maintenance: mirror WizardOS {V} onto latest (release train)", mbody,
                                               "tier: maintenance", need_checks=True,
                                               verify=lambda n, h: verify_mirror(wam, wos, mbase, n, h))
             step(f"cut merged {rep['cut_pr']}, mirror merged {rep['mirror_pr']}")
+            close_replaced_mirrors(V, rep["mirror_pr"], step)
             wait_public(f"{V}.json", sha(rel_json))
     if mode == "cut":
         rep["outcome"] = (f"CUT {V} onto For testers (latest){' (dry run, local only)' if dry else ''}; For everyone "
@@ -1268,7 +1358,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     sh(["git", "-C", str(mwt), "checkout", "-q", "-B", f"promote/{V}-mirror-train"])
     sh(["git", *IDENTITY, "-C", str(mwt), "add", "releases"])
     sh(["git", *IDENTITY, "-C", str(mwt), "commit", "-qm", f"Mirror stable {V} (release train)"], env={"LEFTHOOK": "0"})
-    pbase = sh(["git", "-C", str(wam), "rev-parse", "origin/main"]).strip()
+    pbase = mirror_base(mwt)
     rep["promote_mirror_pr"] = open_and_merge(WAM, mwt, f"promote/{V}-mirror-train",
                                               f"Maintenance: mirror WizardOS stable {V} (release train, {cls})",
                                               body.replace("promote **", "mirror stable **"), "tier: maintenance",
@@ -1300,6 +1390,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("plan")
+    fm = sub.add_parser("finish-mirror", help="merge a For testers mirror PR an earlier run left unmerged (wizard-os#1110)")
+    fm.add_argument("--min-age", type=float, default=MIRROR_STALE_S,
+                    help="leave a mirror alone while its cut is younger than this many seconds")
     for name, what in (("cut", "For testers: cut + mirror main's newest published images onto latest, then stop"),
                        ("promote-soaked", "For everyone: promote the newest release cut onto latest 72h+ ago, no open release-blocker")):
         x = sub.add_parser(name, help=what)
@@ -1343,6 +1436,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"due={'true' if due else 'false'}")
         print(why or "due: latest has soaked with no release-blocker; run promote-soaked")
         return 0
+    if a.cmd == "finish-mirror":
+        rep: dict = {"mode": "finish-mirror", "steps": []}
+        step = lambda m: (rep["steps"].append(m), say(m))   # noqa: E731
+        try:
+            done = finish_mirror(a.work, step, a.min_age)
+            rep["mirror_finished"] = done
+            rep["outcome"] = (f"MIRRORED {done['version']} (was {done['was']}): {done['pr']}" if done
+                              else "nothing to finish: the App Manager mirror is current (or its cut is still running)")
+            code = 0
+        except Stop as e:
+            rep["outcome"], code = f"STOPPED: {e}", 1
+        path = write_report(rep)
+        print((STATE / "last.md").read_text())
+        print(f"report: {path}")
+        return code
     if a.cmd == "plan":
         p = plan(a.work)
         print(json.dumps({k: v for k, v in p.items() if k != "components"}, indent=2, default=str))

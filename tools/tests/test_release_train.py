@@ -258,8 +258,8 @@ class Gate(unittest.TestCase):
 
     def test_the_cut_mirror_fills_the_gap_before_moving_latest(self):
         src = (HERE.parent / "release_train.py").read_text()
-        i_gap = src.index('gap = mirror_gap(wt / "releases", mwt / "releases", V)')
-        i_latest = src.index('shutil.copyfile(wt / "releases" / "latest", mwt / "releases" / "latest")')
+        i_gap = src.index('gap = mirror_gap(rel, mwt / "releases", V)')        # stage_mirror (cut + finish-mirror)
+        i_latest = src.index('shutil.copyfile(rel / "latest", mwt / "releases" / "latest")')
         self.assertLess(i_gap, i_latest)
 
     def test_served_compares_the_exact_bytes(self):
@@ -367,7 +367,8 @@ class MirrorCheck(unittest.TestCase):
         self.assertIn("MIRROR_STATUS", body)
         self.assertIn('"--match-head-commit", head', body)
         self.assertNotIn("codex", body.lower())
-        self.assertEqual(src.count("verify=lambda n, h: verify_mirror("), 2)   # cut mirror and promote mirror
+        # cut mirror, a stalled cut mirror finished later (wizard-os#1110) and promote mirror
+        self.assertEqual(src.count("verify=lambda n, h: verify_mirror("), 3)
 
 
 class AppManagerAndBursts(unittest.TestCase):

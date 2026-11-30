@@ -61,6 +61,14 @@ owner step below is done.
    head (description: "N file(s) identical to wizard-os main@<sha>"), and the train merges only that exact head
    (`--match-head-commit`) after every other check is green and no review thread is open. Any mismatch posts a
    failure status and stops the train with the file and both hashes.
+   **A mirror a run left unmerged is finished later (wizard-os#1110).** Boxes read `releases/latest` from the App
+   Manager, so a cut whose mirror PR never merged is invisible to every For testers box. Every `cut` run first
+   checks whether the App Manager's `releases/latest` is older than wizard-os's and, if so, rebuilds that mirror on
+   the App Manager's main (reusing the open PR, older gaps included), runs the same check and merges it; it then
+   closes the older mirror PRs it replaced. `.github/workflows/release-mirror.yml` does the same every 15 minutes
+   (`release_train.py finish-mirror`, own concurrency group, only for a cut 15+ minutes old). The 30-minute
+   cut-window wait ends on the clock (slow hotfix lookups once stretched it to 73 minutes), and the run budget
+   restarts after it, so the mirror's checks always get their time.
 
 5. **Hotfix lane (wizard-os#434), always on** (approved at show-and-tell, 25 Nov 2026; the old
    `WIZARD_TRAIN_HOTFIX_LANE` switch is gone and is ignored if still set). Releases without a hotfix keep the
