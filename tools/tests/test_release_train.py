@@ -132,6 +132,99 @@ class Candidate(unittest.TestCase):
         self.assertIn('if out["moves"] or out["lock_moves"]:', block)
 
 
+class Troubleshooter(unittest.TestCase):
+    """wizard-os#1123: the train moves components.wizard-troubleshooter (host tooling, no image) to its newest green
+    main commit on each cut, so a merged Troubleshooter fix reaches For testers like the other core repos."""
+    TS = "humanitylabs-org/wizard-troubleshooter"
+
+    def setUp(self):
+        latest = (ROOT / "releases" / "latest").read_text().strip()
+        self.L = json.loads((ROOT / "releases" / f"{latest}.json").read_text())
+
+    def test_it_is_a_component_the_train_moves(self):
+        self.assertEqual(rt.FIX_REPOS["wizard-troubleshooter"], self.TS)
+        self.assertIn("wizard-troubleshooter", self.L["components"])
+
+    def test_candidate_moves_only_its_commit_and_passes_check_release(self):
+        pub = {"commit": "f" * 40, "ci_run": "https://github.com/x/y/actions/runs/1"}
+        C = rt.candidate_json(self.L, "9.9.9", {"wizard-troubleshooter": pub}, "0.0.1", [f"{self.TS}#63 a fix"])
+        row = C["components"]["wizard-troubleshooter"]
+        self.assertEqual((row["repo"], row["commit"], row["branch"]), (self.TS, "f" * 40, "main"))
+        self.assertIn("wam troubleshooter", row["note"])
+        self.assertIn(f"{self.TS}#63", row["note"])
+        self.assertIn("Troubleshooter " + self.L["components"]["wizard-troubleshooter"]["commit"][:8] + " -> ffffffff",
+                      C["name"])
+        self.assertEqual(C["images"], self.L["images"])
+        for name in self.L["components"]:
+            if name != "wizard-troubleshooter":
+                self.assertEqual(C["components"][name], self.L["components"][name], name)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "9.9.9.json"
+            p.write_text(json.dumps(C, indent=2) + "\n")
+            r = subprocess.run([sys.executable, str(HERE.parent / "check_release.py"), "--offline", str(p)],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def _repo(self, d):
+        git = lambda *a: subprocess.run(["git", "-C", d, *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+        git("init", "-q", "-b", "main")
+        git("config", "user.email", "t@t"); git("config", "user.name", "t")
+        shas = []
+        for i in range(3):
+            (Path(d) / "bin").mkdir(exist_ok=True)
+            (Path(d) / "server.mjs").write_text(f"// {i}\n"); (Path(d) / "bin" / "guardian.mjs").write_text("//\n")
+            if i == 2:
+                (Path(d) / "server.mjs").unlink()        # a tree wam troubleshooter would refuse
+            git("add", "-A"); git("commit", "-qm", f"c{i}")
+            shas.append(git("rev-parse", "HEAD"))
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        return shas
+
+    def test_published_host_takes_the_newest_green_installable_main_commit(self):
+        with tempfile.TemporaryDirectory() as d:
+            c0, c1, c2 = self._repo(d)
+            runs = [{"headSha": c2, "conclusion": "success", "url": "u2"},     # green but no server.mjs
+                    {"headSha": c1, "conclusion": "success", "url": "u1"},
+                    {"headSha": c0, "conclusion": "success", "url": "u0"}]
+            asked = []
+            gh = lambda args: (asked.append(args), runs)[1]   # noqa: E731
+            L = {"components": {"wizard-troubleshooter": {"commit": c0}}}
+            with mock.patch.object(rt, "gh_json", gh):
+                self.assertEqual(rt.published_host("wizard-troubleshooter", Path(d), L), {"commit": c1, "ci_run": "u1"})
+                self.assertIn(self.TS, asked[0]); self.assertIn("test", asked[0]); self.assertIn("push", asked[0])
+                L["components"]["wizard-troubleshooter"]["commit"] = c1         # latest already pins it
+                self.assertIsNone(rt.published_host("wizard-troubleshooter", Path(d), L))
+                runs[1]["conclusion"] = "failure"                               # red: the older green c0 is behind
+                L["components"]["wizard-troubleshooter"]["commit"] = c0
+                self.assertIsNone(rt.published_host("wizard-troubleshooter", Path(d), L))
+
+    def test_plan_moves_the_troubleshooter_on_a_cut(self):
+        src = (HERE.parent / "release_train.py").read_text()
+        block = src[src.index("def plan("):src.index("def next_version(")]
+        self.assertEqual(block.count("published_host(comp, d, L)"), 2)
+
+    def test_a_release_without_the_pin_is_listed_not_a_crash(self):
+        S = {"version": "1", "components": {c: {"commit": "a" * 40} for c in rt.FIX_REPOS if c != "wizard-troubleshooter"},
+             "images": {}, "default_apps": {}}
+        C = json.loads(json.dumps(S)); C["components"]["wizard-troubleshooter"] = {"commit": "b" * 40}
+        with mock.patch.object(rt, "clone", return_value=Path("/nonexistent")), \
+                mock.patch.object(rt, "merged_prs", return_value=[]):
+            cls, items, _ = rt.ride_alongs(Path("/tmp"), S, C)
+        self.assertEqual(cls, "feature")
+        self.assertIn("wizard-troubleshooter None -> bbbbbbbb", items)
+
+    def test_a_troubleshooter_fix_alone_is_a_fix_release(self):
+        S = {"version": "1", "components": {c: {"commit": "a" * 40} for c in rt.FIX_REPOS}, "images": {},
+             "default_apps": {}}
+        C = json.loads(json.dumps(S)); C["components"]["wizard-troubleshooter"]["commit"] = "b" * 40
+        prs = [pr("Recommended fix: red when chats can't get a reply", n=63, repo=self.TS)]
+        with mock.patch.object(rt, "clone", return_value=Path("/nonexistent")), \
+                mock.patch.object(rt, "is_ancestor", return_value=True), \
+                mock.patch.object(rt, "merged_prs", side_effect=lambda repo, *a: [p for p in prs if p["repo"] == repo]):
+            cls, items, got = rt.ride_alongs(Path("/tmp"), S, C)
+        self.assertEqual((cls, items, [p["number"] for p in got]), ("fix", [], [63]))
+
+
 class Classification(unittest.TestCase):
     def _ride(self, S, C, prs):
         with mock.patch.object(rt, "clone", return_value=Path("/nonexistent")), \
