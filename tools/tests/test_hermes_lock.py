@@ -149,6 +149,24 @@ class HermesLockTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'previous'):
                 lock.validate(doc)
 
+    def test_promoted_names_the_approved_promotion_only_for_its_exact_pin(self):
+        # wizard-app-manager#1185: ordinary updates may move Hermes only onto the approved promotion's exact pin.
+        doc = self.approved()
+        rel = {'hermes': {k: doc['hermes'][k] for k in ('tag', 'commit', 'image')},
+               'default_apps': {'agent': {k: doc['agent_recipe'][k] for k in ('app', 'repo', 'commit')}}}
+        with patch.dict(os.environ, {'WIZARD_HERMES_PROMOTION': ''}):
+            self.assertEqual(lock.promoted(rel, doc), 'fixture-1')
+        self.assertIsNone(lock.promoted(rel, self.frozen()))
+        for broken in ('hermes', 'agent'):
+            other = copy.deepcopy(rel)
+            if broken == 'hermes':
+                other['hermes']['commit'] = 'a' * 40
+            else:
+                other['default_apps']['agent']['commit'] = 'a' * 40
+            self.assertIsNone(lock.promoted(other, doc))
+        self.assertIsNone(lock.promoted({'hermes': rel['hermes']}, doc))
+        self.assertIsNone(lock.promoted({'default_apps': rel['default_apps']}, doc))
+
     def test_current_latest_matches_central_lock(self):
         root = Path(__file__).resolve().parents[2]
         version = (root / 'releases/latest').read_text().strip()
