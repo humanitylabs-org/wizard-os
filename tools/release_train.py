@@ -130,6 +130,14 @@ def run_deadline() -> float:
     return RUN_STARTED + RUN_BUDGET_S
 
 
+def restart_run_budget() -> None:
+    """Start the run budget again. A deferred cut sleeps up to MIN_CUT_INTERVAL before it does any work; counting that
+    sleep against the budget left the mirror PR no time at all, so the train stopped on it the moment it opened and
+    For testers boxes stayed on the previous release (0.3.496-0.3.499, wizard-os#1110)."""
+    global RUN_STARTED
+    RUN_STARTED = time.time()
+
+
 # ---------------------------------------------------------------- repos
 
 
@@ -565,6 +573,7 @@ def open_and_merge(repo: str, wt: Path, branch: str, title: str, body: str, labe
     n = url.rstrip("/").rsplit("/", 1)[1]
     sh(["gh", "api", "-X", "POST", f"repos/{repo}/issues/{n}/labels", "-f", f"labels[]={label}"], check=False)
     head = sh(["git", "-C", str(wt), "rev-parse", "HEAD"]).strip()
+    opened = time.time()
     deadline = min(time.time() + timeout, run_deadline())
     if verify:
         verify(n, head)          # raises Stop (and posts a failure status) unless byte-identical
@@ -593,7 +602,8 @@ def open_and_merge(repo: str, wt: Path, branch: str, title: str, body: str, labe
                 raise Stop(f"{url}: {MIRROR_STATUS} is not green on {head[:8]}")
             break
         if time.time() > deadline:
-            raise Stop(f"{url}: checks still running after {timeout // 60:.0f} min")
+            raise Stop(f"{url}: checks still running after {(time.time() - opened) / 60:.0f} min (run budget ends "
+                       f"{max(run_deadline() - opened, 0) / 60:.0f} min after this PR opened)")
     merge_pr(repo, n, head)
     return url
 
@@ -1018,6 +1028,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
             step(f"hotfix lane: {_hf_names(hf)} waiting; cutting now (skips the {MIN_CUT_INTERVAL // 60}-min limit)")
         elif age is not None and age < MIN_CUT_INTERVAL and wait_deferred:
             hf = wait_out_cut_window(work, age, step)
+            restart_run_budget()
             if hf:
                 rep["hotfixes"] = hf
                 step(f"hotfix lane: {_hf_names(hf)} waiting; cutting now")
