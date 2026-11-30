@@ -703,13 +703,14 @@ def fork_build_record(rel: dict, path: Path) -> list[str]:
     for f in releases.glob("*.json"):
         if re.fullmatch(r"\d+\.\d+\.\d+", f.stem) and _vtuple(f.stem) < _vtuple(version):
             older.append(f)
-    if older:
-        try:
-            prev = json.loads(max(older, key=lambda f: _vtuple(f.stem)).read_text())
-        except (OSError, ValueError):
-            prev = None
-        if _pin(prev or {}) == pin:
-            return []   # same Hermes as the release before: not a pin bump
+    if not older:
+        return []   # a lone file (a draft outside releases/): nothing to compare its pin with
+    try:
+        prev = json.loads(max(older, key=lambda f: _vtuple(f.stem)).read_text())
+    except (OSError, ValueError):
+        prev = None
+    if _pin(prev or {}) == pin:
+        return []   # same Hermes as the release before: not a pin bump
     for f in sorted((releases / "candidates").glob("*.json")):
         try:
             c = json.loads(f.read_text())
