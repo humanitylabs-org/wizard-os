@@ -1,0 +1,41 @@
+# For testers mirror sweep (wizard-os#1110). Boxes read releases/latest from wizard-app-manager, not wizard-os. When the
+# run that cut a release stops before its byte-identical mirror PR merges (its run budget ran out, a GitHub blip), the
+# PR stayed open and green and nothing merged it until some later cut happened to carry a gap fill, so For testers
+# boxes said "Up to date" on an old release for hours. Every 15 minutes this finishes such a mirror: when the App
+# Manager's releases/latest is older than wizard-os's and that cut is 15+ minutes old, `release_train.py
+# finish-mirror` rebuilds the mirror on the App Manager's main (reusing the open PR), proves it byte-identical
+# (`release-mirror/byte-identical`), waits for its checks, merges it and closes the mirror PRs it replaced. Its own
+# concurrency group, so it never cancels a pending cut or promotion; every cut run also does the same first.
+name: Release mirror sweep (For testers)
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: release-mirror
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  finish:
+    runs-on: ${{ vars.RELEASE_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    env:
+      BUILDER_APP_KEY: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
+      WIZARD_TRAIN_BUDGET_S: "2100"
+      WIZARD_TRAIN_GIT_NAME: wizardos-builder[bot]
+      WIZARD_TRAIN_GIT_EMAIL: 355658529+wizardos-builder[bot]@users.noreply.github.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Work dirs
+        run: echo "WIZARD_TRAIN_HOME=$RUNNER_TEMP/release-train" >> "$GITHUB_ENV"
+      - name: Log in as the WizardOS Builder app
+        run: tools/builder_app_login.sh
+      - name: Finish a mirror an earlier run left unmerged
+        run: timeout 2280 python3 tools/release_train.py finish-mirror
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-mirror-report
+          path: ${{ runner.temp }}/release-train/reports/
+          if-no-files-found: ignore
