@@ -2,6 +2,12 @@
 
 Newest first. **Locked** = the named owners agreed. **Approved by James, confirm** = James approved; Jan and/or Miguel still to confirm.
 
+## 30 Nov 2026 — James: the Hermes fork is plain upstream in humanitylabs-org, built by the builder ([wizard-os#726](https://github.com/humanitylabs-org/wizard-os/issues/726))
+
+| # | Decision | Status |
+|---|---|---|
+| 118 | **The WizardOS Hermes fork is `humanitylabs-org/hermes-agent`, and it carries no changes to Hermes.** Amends #116: the fork exists only so each Hermes build is ours with its provenance recorded (James, [25 Nov](https://github.com/humanitylabs-org/wizard-os/issues/726#issuecomment-7159547411)); each WizardOS update pins one plain upstream release, built in the fork by `tools/hermes-fork/image.yml` from exactly that tag's commit. The builder owns the fork build, the acceptance run and the candidate record, and **every Hermes pin bump ships with its fork build and candidate record** in `releases/candidates/` (`tools/check_release.py` refuses a release after 0.3.515 that moves the pin without one). The local Wizard edits of #116 (Telos) are not in the WizardOS image. | James, [30 Nov 2026](https://github.com/humanitylabs-org/wizard-os/issues/726#issuecomment-7273463351) |
+
 ## 25 Nov 2026 — James: launch standard-first, private mode is an opt-in ([spec/AGENTS.md](../spec/AGENTS.md) section 11, [wizard-os#930](https://github.com/humanitylabs-org/wizard-os/issues/930))
 
 | # | Decision | Status |

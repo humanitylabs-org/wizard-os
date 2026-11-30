@@ -34,11 +34,15 @@ VERSION = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
 HERMES_TAG = re.compile(r"^v\d+\.\d+\.\d+$")          # a final upstream tag, never an rc build
 HERMES_IMAGE = re.compile(r"^docker\.io/nousresearch/hermes-agent:(v\d+\.\d+\.\d+)$")
 HERMES_UPSTREAM = "NousResearch/hermes-agent"
-# The WizardOS Hermes fork (DECISIONS #116): upstream base tag + Wizard's local edits, built into its own image.
+# The WizardOS Hermes fork (DECISIONS #116, #118): an upstream release built in humanitylabs-org/hermes-agent.
 HERMES_FORK_IMAGE = re.compile(r"^ghcr\.io/([a-z0-9._-]+)/hermes-agent:([A-Za-z0-9._-]{1,128})$")
 HERMES_FORK_TAG = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 CANDIDATE = "candidate"   # `"channel": "candidate"`: a snapshot to test, never what latest/stable installs
 HERMES_PIN_FROM = (0, 3, 23)   # DECISIONS #74: snapshots from 0.3.23 on name their Hermes; older files are history
+# James, 30 Nov 2026 (wizard-os#726): every Hermes pin bump ships with its fork build and candidate record. A
+# numbered release after this one whose Hermes pin differs from the release before it needs a candidate in
+# releases/candidates/ for that same upstream tag and commit, built in the fork (fork commit = the upstream commit).
+FORK_BUILD_AFTER = (0, 3, 515)
 SERVICE_ROUTES_FROM = (0, 3, 33)   # snapshots from 0.3.33 on: the pinned Agent Service serves every stable spec route
 SPEC = Path(__file__).resolve().parents[1] / "spec" / "AGENT_SERVICE_API.md"
 
@@ -680,6 +684,46 @@ def hermes_online(rel: dict) -> tuple[list[str], list[str]]:
     return ok, errs
 
 
+def _pin(rel: dict) -> tuple[str, str] | None:
+    h = rel.get("hermes") if isinstance(rel, dict) else None
+    return (h.get("tag"), h.get("commit")) if isinstance(h, dict) else None
+
+
+def fork_build_record(rel: dict, path: Path) -> list[str]:
+    """A numbered release that moves the Hermes pin names a fork build: releases/candidates/ holds a candidate for
+    the same upstream tag and commit whose image was built in the fork from exactly that commit (wizard-os#726)."""
+    if not isinstance(rel, dict) or rel.get("channel") == CANDIDATE:
+        return []
+    version = str(rel.get("version", ""))
+    pin = _pin(rel)
+    if not pin or not re.fullmatch(r"\d+\.\d+\.\d+", version) or _vtuple(version) <= FORK_BUILD_AFTER:
+        return []
+    releases = path.resolve().parent
+    older = []
+    for f in releases.glob("*.json"):
+        if re.fullmatch(r"\d+\.\d+\.\d+", f.stem) and _vtuple(f.stem) < _vtuple(version):
+            older.append(f)
+    if older:
+        try:
+            prev = json.loads(max(older, key=lambda f: _vtuple(f.stem)).read_text())
+        except (OSError, ValueError):
+            prev = None
+        if _pin(prev or {}) == pin:
+            return []   # same Hermes as the release before: not a pin bump
+    for f in sorted((releases / "candidates").glob("*.json")):
+        try:
+            c = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        h = c.get("hermes") if isinstance(c, dict) else None
+        if (c.get("channel") == CANDIDATE and _pin(c) == pin and isinstance(h.get("fork"), dict)
+                and h["fork"].get("commit") == pin[1] and (h.get("image") or {}).get("commit") == pin[1]):
+            return []
+    return [f"hermes: {version} moves the Hermes pin to {pin[0]} ({str(pin[1])[:12]}) without its fork build: "
+            "releases/candidates/ needs a candidate built in the fork from that exact upstream commit "
+            "(tools/hermes-fork/image.yml, then tools/hermes_fork_candidate.py; James, 30 Nov 2026, wizard-os#726)"]
+
+
 def candidate_place(rel: dict, path: Path) -> list[str]:
     """A candidate lives in releases/candidates/, has a pre-release version, and no channel pointer names it."""
     if not isinstance(rel, dict) or rel.get("channel") != CANDIDATE:
@@ -724,7 +768,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as e:
         print(f"can't read {a.file}: {e}", file=sys.stderr)
         return 2
-    errs = shape(rel) + candidate_place(rel, Path(a.file))
+    errs = shape(rel) + candidate_place(rel, Path(a.file)) + fork_build_record(rel, Path(a.file))
     ok_lines: list[str] = []
     m_warns: list[str] = []
     if not errs and not a.offline:

@@ -1,32 +1,42 @@
-# WizardOS Hermes fork image (wizard-os#723). Copy to .github/workflows/wizard-image.yml in the fork
-# (defleur-agents/hermes-agent). It lives in wizard-os only as the reviewed source: it does not run here.
+# WizardOS Hermes fork image (wizard-os#723, #726). Copy to .github/workflows/wizard-image.yml in the fork
+# (humanitylabs-org/hermes-agent, James 30 Nov 2026). It lives in wizard-os only as the reviewed source: it does
+# not run here.
 #
-# Builds the fork's own commit into ghcr.io/<fork owner>/hermes-agent:sha-<full commit> for linux/amd64 and
-# linux/arm64 on native runners, labels both with org.opencontainers.image.revision = that full commit, and
-# writes the multi-arch digest to the run summary. tools/hermes_fork_candidate.py in wizard-os turns that into
-# a candidate snapshot. The package starts private (GHCR's default for a new package); it has to be made public
-# before any fresh install can pull it (everything a fresh install downloads must be public).
+# The fork carries no changes to Hermes (James, 25 Nov 2026): each WizardOS Hermes pin is one plain upstream
+# release, built here only so the build is ours and its provenance is recorded. Run it by hand with the upstream
+# tag (e.g. v0.23.3); it checks that the tag's commit in NousResearch/hermes-agent is the commit it builds, builds
+# that commit into ghcr.io/<fork owner>/hermes-agent:sha-<full commit> for linux/amd64 and linux/arm64 on native
+# runners, labels both with org.opencontainers.image.revision = that commit, and writes the multi-arch digest to
+# the run summary. tools/hermes_fork_candidate.py in wizard-os turns that into a candidate snapshot. A new package
+# starts private (GHCR's default); it has to be public before any fresh install can pull it.
+#
+# No push trigger: a push to the fork's main would build the fork's own head (this file on top of upstream), whose
+# revision is not an upstream commit.
 name: Wizard fork image
 
 on:
   workflow_dispatch:
     inputs:
-      commit:
-        description: Fork commit to build (40-char sha). Empty = the branch head.
+      tag:
+        description: Upstream Hermes release tag to build (e.g. v0.23.3)
         type: string
-        default: ''
-  push:
-    branches: [main]
+        required: true
+      commit:
+        description: Its commit (40-char sha), as pinned in wizard-os; the run refuses a tag that resolves elsewhere
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: wizard-image-${{ inputs.commit || github.sha }}
+  group: wizard-image-${{ inputs.commit }}
   cancel-in-progress: false
 
 env:
-  COMMIT: ${{ inputs.commit || github.sha }}
+  TAG: ${{ inputs.tag }}
+  COMMIT: ${{ inputs.commit }}
+  UPSTREAM: https://github.com/NousResearch/hermes-agent
 
 jobs:
   build:
@@ -54,7 +64,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit must be a full 40-char sha"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z.-]*$ ]] || { echo "::error::tag must be an upstream release tag like v0.23.3"; exit 1; }
           [ "$(git rev-parse HEAD)" = "$COMMIT" ]
+          # Plain upstream only: the tag, read from NousResearch itself, must name exactly this commit.
+          git fetch --no-tags --depth=1 "$UPSTREAM" "refs/tags/$TAG:refs/tags/upstream-$TAG"
+          tagged=$(git rev-parse "refs/tags/upstream-$TAG^{commit}")
+          [ "$tagged" = "$COMMIT" ] || { echo "::error::upstream $TAG is $tagged, not $COMMIT"; exit 1; }
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hermes-agent" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
@@ -81,7 +96,8 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ steps.name.outputs.commit }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.description=WizardOS Hermes fork ${{ steps.name.outputs.commit }}
+            org.opencontainers.image.version=${{ env.TAG }}
+            org.opencontainers.image.description=WizardOS Hermes ${{ env.TAG }} (plain upstream ${{ steps.name.outputs.commit }})
           outputs: type=image,name=${{ steps.name.outputs.image }},push-by-digest=true,name-canonical=true,push=true
       - run: |
           mkdir -p "$RUNNER_TEMP/digests"
@@ -149,9 +165,10 @@ jobs:
             echo
             echo "- ref: \`$tag\`"
             echo "- digest: \`$digest\`"
+            echo "- upstream: \`$TAG\` = \`$COMMIT\` (NousResearch/hermes-agent)"
             echo "- source-revision (amd64 + arm64): \`$COMMIT\`"
             echo
             echo "Candidate snapshot (in wizard-os):"
             echo
-            echo "\`python3 tools/hermes_fork_candidate.py --fork-commit $COMMIT --digest $digest --ci-run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID --test-record <forum run link>\`"
+            echo "\`python3 tools/hermes_fork_candidate.py --fork-repo $GITHUB_REPOSITORY --base-tag $TAG --fork-commit $COMMIT --digest $digest --ci-run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID --test-record <acceptance record>\`"
           } >> "$GITHUB_STEP_SUMMARY"
