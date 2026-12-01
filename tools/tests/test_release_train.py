@@ -302,7 +302,7 @@ class Gate(unittest.TestCase):
     def test_a_failed_upgrade_test_stops_before_any_promotion(self):
         """run() returns STOPPED and never calls promote_stable.py promote when the rig fails."""
         src = (HERE.parent / "release_train.py").read_text()
-        i_rig, i_promote = src.index('rig.get("passed")'), src.index('"promote", V, "--from", stable')
+        i_rig, i_promote = src.index('rig.get("passed")'), src.index('"promote", V, "--from", frm')
         self.assertLess(i_rig, i_promote)
         block = src[i_rig:i_promote]
         self.assertIn("return rep", block)
@@ -318,7 +318,7 @@ class Gate(unittest.TestCase):
         src = (HERE.parent / "release_train.py").read_text()
         i_gate = src.index('if cls != "fix" and not feature_fast_track and mode != "soaked":')
         self.assertLess(i_gate, src.index("cmd = [sys.executable, str(RIG)"))
-        self.assertLess(i_gate, src.index('"promote", V, "--from", stable'))
+        self.assertLess(i_gate, src.index('"promote", V, "--from", frm'))
         self.assertIn("return rep", src[i_gate:src.index("cmd = [sys.executable, str(RIG)")])
         self.assertIn("a.feature_fast_track", src)
 
@@ -701,7 +701,7 @@ class ForTestersForEveryone(unittest.TestCase):
         i = src.index('if mode == "soaked":     # the normal gate')
         block = src[i:src.index("else:", i)]
         self.assertNotIn("--fast-track", block)
-        self.assertIn('"promote", V, "--from", stable, "--evidence", evidence', block)
+        self.assertIn('"promote", V, "--from", frm, "--evidence", evidence', block)
         # it still needs a passed upgrade test first
         self.assertLess(src.index('rig.get("passed")'), i)
 
@@ -1069,3 +1069,73 @@ class DeferredCutBudgetTest(unittest.TestCase):
         rt.restart_run_budget()
         self.assertGreater(rt.run_deadline(), rt.time.time() + rt.RUN_BUDGET_S - 5)
 
+
+
+class PromotionProvenance(unittest.TestCase):
+    """wizard-app-manager#1208: the 0.3.500 Stable mirror said "Soaked 72h on For testers" for a 24h hotfix-lane
+    fast-track, and its upgrade test went 0.3.483 -> 0.3.500 while boxes ran 0.3.464 (the 0.3.483 Stable mirror,
+    wizard-app-manager#1175, stopped on a review finding and never merged)."""
+
+    REC = Path(__file__).resolve().parents[2] / "releases" / "promotions" / "0.3.500.json"
+
+    def test_a_fast_track_is_written_up_as_one_with_its_real_hours(self):
+        rec = json.loads(self.REC.read_text())
+        line = rt.provenance_line(rec)
+        self.assertTrue(line.startswith("Fast-tracked as **feature** after 24h 18m on For testers "
+                                        "(2026-11-30T02:12:56Z → 2026-12-01T02:31:36Z), not the 72h soak: "
+                                        "Hotfix lane (wizard-os#434): wizard-ux#2133"), line)
+        self.assertNotIn("Soaked", line)
+        self.assertIn("Full reason in `promotions/0.3.500.json`", line)
+        self.assertIn("wizard-ux#2100; no open release-blocker.", line)
+        self.assertNotIn("(issues ", line)
+        self.assertLess(len(line), 900)
+        long = dict(rec, fast_track={"classification": "fix", "reason": "Release train: " + "word, " * 200 + "end. More."})
+        cut = rt.provenance_line(long)
+        self.assertIn("word … Full reason", cut)
+        self.assertLess(len(cut), 700)
+
+    def test_a_soaked_promotion_says_its_real_soak(self):
+        rec = {"version": "0.3.9", "latest_since": "2026-11-01T00:00:00Z", "promoted_at": "2026-11-04T07:30:00Z",
+               "upgrade_test": {"from": "0.3.8", "to": "0.3.9", "passed": True, "evidence": "e"}}
+        self.assertEqual(rt.provenance_line(rec),
+                         "Soaked 79h 30m on For testers (2026-11-01T00:00:00Z → 2026-11-04T07:30:00Z).")
+
+    def test_the_readme_line_and_commit_come_from_the_record_not_the_mode(self):
+        src = (HERE.parent / "release_train.py").read_text()
+        self.assertNotIn("'Soaked ' + str(SOAK_HOURS)", src)
+        self.assertIn('f"{provenance_line(rec)} Installed upgrade {frm} → {V} passed: wizard-os {evidence_rel}', src)
+        self.assertIn('f"Promote {V} to stable ({how_rec}, release train)"', src)
+
+    def test_the_upgrade_test_starts_from_the_stable_boxes_run(self):
+        def show_stable(value):
+            return mock.patch.object(rt, "show", side_effect=lambda d, ref, f: value if f == "releases/stable"
+                                     else self.fail(f))
+        with show_stable("0.3.464\n"):
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.464")
+        with show_stable("0.3.483\n"):     # mirror current: same as wizard-os
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.483")
+        with show_stable("0.3.500\n"):     # never "from" the candidate itself
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.483")
+        with show_stable("garbage here\n"):
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.483")
+        with mock.patch.object(rt, "show", side_effect=rt.Stop("no file")):
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.483")
+        src = (HERE.parent / "release_train.py").read_text()
+        i_frm = src.index("frm = boxes_stable(wam, stable, V)")
+        self.assertLess(i_frm, src.index('cmd = [sys.executable, str(RIG), "run", "--from", frm, "--to", V'))
+        self.assertEqual(src.count('"promote", V, "--from", frm'), 3)
+
+    def test_a_merged_stable_mirror_closes_older_stalled_stable_mirrors(self):
+        prs = [{"number": 1175, "headRefName": "promote/0.3.483-mirror-train", "url": "u1175"},
+               {"number": 1207, "headRefName": "promote/0.3.500-mirror-train", "url": "u1207"},
+               {"number": 1300, "headRefName": "promote/0.3.600-mirror-train", "url": "u1300"},
+               {"number": 1150, "headRefName": "release/0.3.480-mirror-train", "url": "u1150"}]
+        with mock.patch.object(rt, "gh_json", return_value=prs), mock.patch.object(rt, "sh") as sh:
+            closed = rt.close_replaced_mirrors("0.3.500", "u1207", lambda m: None, rt.PROMOTE_MIRROR_BRANCH)
+        self.assertEqual(closed, ["#1175"])
+        self.assertEqual(sh.call_args.args[0][:3], ["gh", "pr", "close"])
+        self.assertEqual(sh.call_args.args[0][3], "1175")
+        with mock.patch.object(rt, "gh_json", return_value=prs), mock.patch.object(rt, "sh"):
+            self.assertEqual(rt.close_replaced_mirrors("0.3.500", "x", lambda m: None), ["#1150"])   # cut mirrors as before
+        src = (HERE.parent / "release_train.py").read_text()
+        self.assertIn('close_replaced_mirrors(V, rep["promote_mirror_pr"], step, PROMOTE_MIRROR_BRANCH)', src)

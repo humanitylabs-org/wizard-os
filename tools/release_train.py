@@ -798,11 +798,15 @@ def mirror_base(mwt: Path) -> str:
 
 
 MIRROR_BRANCH = re.compile(r"^release/(.+)-mirror-train$")
+# Stable mirrors (wizard-app-manager#1208): the 0.3.483 one (#1175) stopped on a review finding and stayed open after
+# 0.3.500 went to Stable; merging it would have moved Stable back. A newer Stable mirror closes the older ones.
+PROMOTE_MIRROR_BRANCH = re.compile(r"^promote/(.+)-mirror-train$")
 
 
-def close_replaced_mirrors(V: str, merged_url: str, step) -> list[str]:
-    """Close the train's older cut-mirror PRs that the merged mirror of V replaced (they would only conflict now).
-    Best effort: a failure here never stops the train."""
+def close_replaced_mirrors(V: str, merged_url: str, step, branch: re.Pattern = MIRROR_BRANCH) -> list[str]:
+    """Close the train's older mirror PRs (cut mirrors, or Stable mirrors with branch=PROMOTE_MIRROR_BRANCH) that the
+    merged mirror of V replaced (they would only conflict, or move a pointer back). Best effort: a failure here never
+    stops the train."""
     closed = []
     try:
         prs = gh_json(["pr", "list", "-R", WAM, "--state", "open", "--base", "main", "--limit", "100",
@@ -810,7 +814,7 @@ def close_replaced_mirrors(V: str, merged_url: str, step) -> list[str]:
     except (Stop, subprocess.TimeoutExpired, ValueError):
         return closed
     for pr in prs:
-        m = MIRROR_BRANCH.match(pr.get("headRefName") or "")
+        m = branch.match(pr.get("headRefName") or "")
         if not m or pr.get("url") == merged_url or not _key(m.group(1)) <= _key(V):
             continue
         sh(["gh", "pr", "close", str(pr["number"]), "-R", WAM, "--delete-branch", "--comment",
@@ -910,6 +914,45 @@ def record_published(releases: Path, name: str) -> None:
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def boxes_stable(wam_dir: Path, stable: str, V: str) -> str:
+    """The Stable that Automatic boxes and fresh installs run: the App Manager mirror's releases/stable (installers
+    read that copy, PUBLIC_MIRROR), which lags wizard-os's when a Stable mirror PR never merged
+    (wizard-app-manager#1208: wizard-os said 0.3.483, boxes ran 0.3.464, the test went 0.3.483 -> 0.3.500).
+    Falls back to wizard-os's <stable> when the mirror's pointer is unreadable or not older than <V>."""
+    try:
+        have = show(wam_dir, "origin/main", "releases/stable").strip()
+    except (Stop, subprocess.CalledProcessError, OSError):
+        return stable
+    return have if VERSION.fullmatch(have) and _key(have) < _key(V) else stable
+
+
+def _duration(seconds: float) -> str:
+    m = int(max(seconds, 0) // 60)
+    return f"{m // 60}h {m % 60:02d}m"
+
+
+def provenance_line(rec: dict) -> str:
+    """How <rec> (a promotions/<V>.json record) reached Stable, in words, from its own timestamps and fast_track block:
+    the mirror README says exactly that (wizard-app-manager#1208: a 24h hotfix-lane fast-track was written up as
+    "Soaked 72h on For testers")."""
+    since, at = rec.get("latest_since"), rec.get("promoted_at")
+    try:
+        d = (datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+             - datetime.fromisoformat(str(since).replace("Z", "+00:00"))).total_seconds()
+        on = f"{_duration(d)} on For testers ({since} → {at})"
+    except ValueError:
+        on = f"on For testers since {since}, promoted {at}"
+    ft = rec.get("fast_track")
+    if isinstance(ft, dict):
+        reason = " ".join(str(ft.get("reason", "")).split())
+        first = re.sub(r"\s*\(issues [^)]*\)", "", reason.split(". ", 1)[0]).rstrip(".")   # the PR list says enough
+        if len(first) > 400:
+            first = first[:first.rfind(" ", 0, 400)].rstrip(",;") + " …"
+        return (f"Fast-tracked as **{ft.get('classification')}** after {on}, not the {SOAK_HOURS}h soak: {first}{'' if first.endswith('…') else '.'} "
+                f"Full reason in `promotions/{rec.get('version')}.json`.")
+    return f"Soaked {on}."
 
 
 # ---------------------------------------------------------------- run
@@ -1229,6 +1272,12 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     S = json.loads((wt / "releases" / f"{stable}.json").read_text())
     L = json.loads((wt / "releases" / f"{latest}.json").read_text())
     V = p["candidate"]
+    # The upgrade test starts where Automatic boxes are, not where wizard-os's pointer is (wizard-app-manager#1208).
+    frm = boxes_stable(wam, stable, V)
+    if frm != stable:
+        rep["boxes_stable"] = frm
+        step(f"boxes run stable {frm} (the {WAM} mirror; its stable {stable} mirror never merged): the upgrade test "
+             f"starts from {frm}")
     fix_notes = [f"{f.split(' ', 1)[0]} {f.split(' ', 1)[1][:90]}" for f in p["waiting_fixes"]]
     branch_cut, branch_promo = f"release/{V}-train", f"promote/{V}-train"
     if p["cut"]:
@@ -1310,29 +1359,31 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
             return rep
     # The upgrade test from the CURRENT stable, on a disposable guest, with the public command.
     out = work / f"rig-{V}.json"
-    cmd = [sys.executable, str(RIG), "run", "--from", stable, "--to", V, "--out", str(out), *rig_args]
+    cmd = [sys.executable, str(RIG), "run", "--from", frm, "--to", V, "--out", str(out), *rig_args]
     if dry:
         local = work / "local-releases"
         shutil.rmtree(local, ignore_errors=True)
         shutil.copytree(mwt / "releases", local)     # the mirror as it would be after merge (+ hermes-lock.json)
         with serve(local) as port:
-            step(f"upgrade test {stable} -> {V} on the KVM rig (dry run: candidate served locally, WIZARD_RELEASE_BASE)")
+            step(f"upgrade test {frm} -> {V} on the KVM rig (dry run: candidate served locally, WIZARD_RELEASE_BASE)")
             r = subprocess.run(cmd + ["--release-base", f"http://10.0.2.2:{port}"], text=True, timeout=7200)
     else:
-        step(f"upgrade test {stable} -> {V} on the KVM rig (public mirror)")
+        step(f"upgrade test {frm} -> {V} on the KVM rig (public mirror)")
         r = subprocess.run(cmd, text=True, timeout=7200)
     rig = json.loads(out.read_text()) if out.exists() else {"passed": False, "problems": ["rig wrote no report"]}
     rep["upgrade_test"] = {k: rig.get(k) for k in ("passed", "problems", "rundir", "upgrade", "install_from")}
     if r.returncode or not rig.get("passed"):
-        rep["outcome"] = f"STOPPED: the upgrade test {stable} -> {V} failed: {rig.get('problems')}. Stable stays {stable}."
+        rep["outcome"] = f"STOPPED: the upgrade test {frm} -> {V} failed: {rig.get('problems')}. Stable stays {frm}."
         return rep
     # Evidence + promotion.
     evidence_rel = f"docs/acceptance/promote-{V}.md"
     rig_md = Path(rig["rundir"], "report.md").read_text()
     reason = (f"Release train: merged Recommended fixes ({'; '.join(fix_notes) or 'none: forced proof run'}). Installed "
-              f"upgrade {stable} -> {V} passed on a disposable KVM guest (public os.sh"
+              f"upgrade {frm} -> {V} passed on a disposable KVM guest (public os.sh"
               f"{', candidate served locally' if dry else ''}): {(rig.get('upgrade') or {}).get('seconds')} s, pinned, "
-              "0 failed checks, doctors 0 FAIL, the owner's Hermes config/.env/SOUL unchanged.")
+              "0 failed checks, doctors 0 FAIL, the owner's Hermes config/.env/SOUL unchanged."
+              + (f" It starts from {frm}, the Stable boxes run (the {WAM} mirror); wizard-os's stable pointer said "
+                 f"{stable}, whose mirror never merged." if frm != stable else ""))
     notes = ("Ride-alongs onto Stable: " + "; ".join(f"{x['repo'].split('/')[1]}#{x['number']} [{tier(x)}] {x['title'][:80]}"
                                                      for x in prs) + ("; " + "; ".join(items) if items else "")
              + ". Not checked: real Tailscale/HTTPS/Serve, real chats and sign-ins, phones, a fresh install.")
@@ -1343,7 +1394,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     doc = (f"# Promote {V} (release train)\n\n## Why\n\n"
            + ("" if mode == "soaked" else f"Stable {stable} lacked merged Recommended fixes:\n\n")
            + "\n".join(f"- {x}" for x in why)
-           + f"\n\n## What changes ({stable} → {V})\n\n**Classification: {cls}**"
+           + f"\n\n## What changes ({frm} → {V})\n\n**Classification: {cls}**"
            + (" (every change is a Recommended fix or maintenance)." if cls == "fix" else
               " (launch-phase fast-track, DECISIONS #93): it carries changes that are not provably fixes.")
            + "\n\n" + "\n".join(f"- {x['repo'].split('/')[1]}#{x['number']} [{tier(x)}] {x['title']}" for x in prs)
@@ -1359,16 +1410,16 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
         sh(["git", "-C", str(wt), "checkout", "-q", "-B", branch_promo])   # dry: stacked on the local cut commit
     evidence = f"https://github.com/{WOS}/blob/main/{evidence_rel}"
     if mode == "soaked" and rep.get("hotfixes"):   # hotfix lane: the soak is waived on the record (DECISIONS #82)
-        sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", stable, "--evidence", evidence, "--fast-track",
+        sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", frm, "--evidence", evidence, "--fast-track",
             "--classification", cls, "--reason", f"Hotfix lane (wizard-os#434): {_hf_names(rep['hotfixes'])} "
             f"(issues {', '.join(sorted({h['issue'] for h in rep['hotfixes']}))}); no open {BLOCKER_LABEL}. " + reason,
             "--notes", notes], cwd=wt)
     elif mode == "soaked":     # the normal gate: promote_stable itself refuses a release that has not soaked
         # No notes here: promote_stable takes notes only on a fast-track and exits 2 otherwise (wizard-os#856, the
         # first soaked promotion to pass the upgrade test stopped on it). The ride-alongs are in the evidence doc.
-        sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", stable, "--evidence", evidence], cwd=wt)
+        sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", frm, "--evidence", evidence], cwd=wt)
     else:
-        sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", stable, "--evidence", evidence, "--fast-track",
+        sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", frm, "--evidence", evidence, "--fast-track",
         "--classification", cls, "--reason", reason, "--notes", notes], cwd=wt)
     sh([sys.executable, "tools/promote_stable.py", "check"], cwd=wt)
     rec = json.loads((wt / "releases" / "promotions" / f"{V}.json").read_text())
@@ -1376,7 +1427,9 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     if mode != "soaked" and rec.get("fast_track", {}).get("classification") != cls:
         raise Stop("the promotion record's classification does not match the computed one")
     sh(["git", *IDENTITY, "-C", str(wt), "add", "releases", evidence_rel])
-    sh(["git", *IDENTITY, "-C", str(wt), "commit", "-qm", f"Promote {V} to stable ({'soaked ' + str(SOAK_HOURS) + 'h, no release-blocker' if mode == 'soaked' else cls + ' fast-track'}, release train)"])
+    how_rec = (f"{rec['fast_track'].get('classification')} fast-track" if isinstance(rec.get("fast_track"), dict)
+               else f"soaked {SOAK_HOURS}h, no release-blocker")   # from the record, never the mode (WAM#1208)
+    sh(["git", *IDENTITY, "-C", str(wt), "commit", "-qm", f"Promote {V} to stable ({how_rec}, release train)"])
     step(f"promotion record ok ({cls}); channels ok")
     if dry:
         rep["outcome"] = (f"DRY RUN complete: {V} would be promoted ({cls}); stopped before any push, PR or merge. "
@@ -1385,8 +1438,8 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
         return rep
     how = (f"hotfix lane for {_hf_names(rep['hotfixes'])} with no open {BLOCKER_LABEL}" if mode == "soaked" and rep.get("hotfixes")
            else f"after {SOAK_HOURS}h on For testers with no open {BLOCKER_LABEL}" if mode == "soaked" else f"fast-track **{cls}**")
-    body = (f"Maintenance (release train): promote **{V}** to stable, {how}. Installed upgrade "
-            f"{stable} → {V} passed: {evidence_rel}.\n\nRollback: `releases/stable` back to {stable}.")
+    body = (f"Maintenance (release train): promote **{V}** to stable, {how}. {provenance_line(rec)} Installed upgrade "
+            f"{frm} → {V} passed: {evidence_rel}.\n\nRollback: `releases/stable` back to {stable}.")
     rep["promote_pr"] = open_and_merge(WOS, wt, branch_promo, f"Maintenance: promote {V} to stable (release train, {cls})",
                                        body, "tier: maintenance", need_checks=False)
     clone(WOS, work)
@@ -1398,17 +1451,19 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     with open(mwt / "releases" / "README.md", "a") as fh:
         fh.write(f"\n## stable {V}\n\nCanonical: {rep['promote_pr']} (release train). `releases/stable` → {V}; "
                  f"`promotions/{V}.json` sha256 `{sha(mwt / 'releases' / 'promotions' / f'{V}.json')}`.\n"
-                 f"{'Soaked ' + str(SOAK_HOURS) + 'h on For testers' if mode == 'soaked' else 'Fast-tracked as **' + cls + '**'}. Installed upgrade {stable} → {V} passed: wizard-os {evidence_rel}.\n")
+                 f"{provenance_line(rec)} Installed upgrade {frm} → {V} passed: wizard-os {evidence_rel}.\n")
     sh(["git", "-C", str(mwt), "checkout", "-q", "-B", f"promote/{V}-mirror-train"])
     sh(["git", *IDENTITY, "-C", str(mwt), "add", "releases"])
     sh(["git", *IDENTITY, "-C", str(mwt), "commit", "-qm", f"Mirror stable {V} (release train)"], env={"LEFTHOOK": "0"})
     pbase = mirror_base(mwt)
     rep["promote_mirror_pr"] = open_and_merge(WAM, mwt, f"promote/{V}-mirror-train",
                                               f"Maintenance: mirror WizardOS stable {V} (release train, {cls})",
-                                              body.replace("promote **", "mirror stable **"), "tier: maintenance",
+                                              body.replace("promote **", "mirror stable **").replace(
+                                                  f"back to {stable}.", f"back to {frm}."), "tier: maintenance",
                                               need_checks=True, verify=lambda n, h: verify_mirror(wam, wos, pbase, n, h))
+    close_replaced_mirrors(V, rep["promote_mirror_pr"], step, PROMOTE_MIRROR_BRANCH)
     wait_public("stable", hashlib.sha256((V + "\n").encode()).hexdigest())
-    rep["outcome"] = f"PROMOTED {V} to stable ({cls}); was {stable}."
+    rep["outcome"] = f"PROMOTED {V} to stable ({cls}); was {frm}."
     return rep
 
 
