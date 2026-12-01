@@ -1086,7 +1086,13 @@ class PromotionProvenance(unittest.TestCase):
                                         "Hotfix lane (wizard-os#434): wizard-ux#2133"), line)
         self.assertNotIn("Soaked", line)
         self.assertIn("Full reason in `promotions/0.3.500.json`", line)
+        self.assertIn("wizard-ux#2100; no open release-blocker.", line)
+        self.assertNotIn("(issues ", line)
         self.assertLess(len(line), 900)
+        long = dict(rec, fast_track={"classification": "fix", "reason": "Release train: " + "word, " * 200 + "end. More."})
+        cut = rt.provenance_line(long)
+        self.assertIn("word … Full reason", cut)
+        self.assertLess(len(cut), 700)
 
     def test_a_soaked_promotion_says_its_real_soak(self):
         rec = {"version": "0.3.9", "latest_since": "2026-11-01T00:00:00Z", "promoted_at": "2026-11-04T07:30:00Z",

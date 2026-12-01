@@ -947,10 +947,10 @@ def provenance_line(rec: dict) -> str:
     ft = rec.get("fast_track")
     if isinstance(ft, dict):
         reason = " ".join(str(ft.get("reason", "")).split())
-        first = reason.split(". ", 1)[0].rstrip(".")
+        first = re.sub(r"\s*\(issues [^)]*\)", "", reason.split(". ", 1)[0]).rstrip(".")   # the PR list says enough
         if len(first) > 400:
-            first = first[:400].rstrip() + "…"
-        return (f"Fast-tracked as **{ft.get('classification')}** after {on}, not the {SOAK_HOURS}h soak: {first}. "
+            first = first[:first.rfind(" ", 0, 400)].rstrip(",;") + " …"
+        return (f"Fast-tracked as **{ft.get('classification')}** after {on}, not the {SOAK_HOURS}h soak: {first}{'' if first.endswith('…') else '.'} "
                 f"Full reason in `promotions/{rec.get('version')}.json`.")
     return f"Soaked {on}."
 
