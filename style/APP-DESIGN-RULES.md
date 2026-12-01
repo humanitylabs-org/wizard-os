@@ -29,8 +29,13 @@ An audit on 27 Oct 2026 covered 22 installed apps. Kit apps capped their content
 - **Narrow** below 600 px: one column, the phone layout. **Medium** 600–959 px: two columns where the content is a set of items. **Wide** 960 px and up: up to three columns, or a list plus detail.
 - A narrow desktop window must look like the phone, and a phone in landscape like a narrow window. Nothing reads "made for mobile" or "made for desktop".
 
-### 3. No duplicate title
-- In a window or full screen, the shell's title bar names the app, so `.wz-head` stays hidden. This already exists. An app never draws its own big title or logo header above its content.
+### 3. One standard app header, drawn by the shell
+James, 1 Dec 2026 ([#1205](https://github.com/humanitylabs-org/wizard-os/issues/1205)): every app shows the same header, the app's name at the top left, in the same place, size and style.
+- **The shell draws it, the app never does.** In a window or full screen, the shell's title bar names the app, so `.wz-head` stays hidden. An app never draws its own big title, logo or name header above its content (no "Inbox", "Human chats" or brand row under the app's name). The app's screens below may keep their own context (a thread's contact, a month you page through).
+- **Layout (phone; the shell switch `wizard/app-header`, off by default until James decides):** one row, 44 px tall, right under the status bar. Left: the app's name 16 px from the edge in `700 20px/28px var(--wz-font-ui)`, `--wz-text` (`--ink`). Right: the app's own actions, then a slot kept for the app's chat-list button (empty for now; the orb-in-every-app design fills it). No app icon, no ×. The same header shows in a phone window and when the app is opened from its own home-screen icon; full screen shows none.
+- **Actions: one or two.** An app gives them through `WizardApp.titlebar.set([...])` (icon buttons: `search`, `qr`, `settings`, `more`, `prev`, `next`), each a 44 px target with a 20 px icon. More than two: the rest go behind one `more` (⋯) button that opens the app's own menu. Primary controls for the list itself (filters, composer, new item) stay in the bottom bar (rule 8).
+- **Desktop:** the window's title bar is the header; it already names every app the same way and keeps the window buttons.
+- **Outside Wizard** (a plain browser tab) the kit's `.wz-head` is the app's title.
 
 ### 4. One pop-up: the sheet
 - Every pop-up inside an app is a `<dialog class="wz-sheet">`. In narrow windows it is a **bottom sheet**: full width, rounded top and a grip. In wide windows it is a **centred card**, 520 px at most.
@@ -85,7 +90,7 @@ Source: `wizard-ux/web/core/{skin-host.js,experience.js,slots.json}`, `web/tweak
 - [ ] Looks right at 360, 700 and 1200 px window widths, in at least two skins, one of them light.
 - [ ] Every pop-up is a `.wz-sheet` that closes with ×, Esc, outside tap, Back and swipe-down.
 - [ ] Connector apps follow pattern 5: status card, accounts, one primary action, details collapsed.
-- [ ] No own title header in a window. No hex colours in app CSS.
+- [ ] No own title header in a window: the shell's standard header (rule 3) names the app, and its one or two top actions go through `WizardApp.titlebar`. No hex colours in app CSS.
 - [ ] Narrow windows follow rule 8: feeds and inboxes have newest at the bottom, and primary controls sit in a bottom bar; read-from-top and ranked screens, and messaging apps' conversation lists, are not flipped.
 
 ## Component contract (normative)
@@ -101,6 +106,7 @@ This file is the **one app style guide**, including shell-owned app screens. Rob
 | Empty-state copy | `--wz-text-md` (14px); `.wz-empty strong` uses `--wz-text-lg` (16px) |
 | Sheet/connector heading | `--wz-text-heading` (17px) |
 | Standalone app title | `--wz-text-title` (26px); hidden in hosted windows, not a second page header |
+| App header (shell, rule 3) | 44px row; name `700 20px/28px var(--wz-font-ui)` 16px from the left; actions as 44px targets with 20px icons |
 | Reading / display / code | `--wz-font-reading`, `--wz-font-display`, `--wz-font-mono`; do not load app-specific UI webfonts |
 | Space | `--wz-space-1/2/3/4/5`: 4/8/12/16/24px; use gap/padding in this scale |
 | Gutters | Kit `--wz-gutter`: 12px narrow, 20px medium, 28px wide; do not add a centred app-width cap |
