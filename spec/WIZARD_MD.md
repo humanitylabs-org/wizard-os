@@ -32,6 +32,7 @@ Every app is its own repo, including the ones Humanity Labs makes: there are no 
 wizard: 0.2                 # spec version (0.1 still accepted)
 id: defleur-video           # lowercase a-z0-9-, unique in a catalog
 name: DeFleur Video
+short_name: DeFleur              # optional; the name where space is tight (bottom bar tabs), at most 20 characters
 type: service               # agent | service | view | external (how it runs)
 category: app               # agent | interface | app | system (store shelf; optional)
 version: 0.6.5
@@ -129,6 +130,18 @@ changed; blindly redirecting its callback can break token exchange. Read-only he
 and content-free credential counts must match before and after. Do not reauthorize, re-import, delete data, or
 replace the running app with an older default-branch runtime just to rename it. Regenerate `apps.json` after
 changing host view overrides. Third-party app migrations belong to their publishers, not an unrelated repository.
+
+### Short name
+
+`short_name` (optional) is the name shown where space is tight, such as the phone's bottom bar tabs: one line of plain
+text, at most 20 characters, aim for 12 or fewer (the same idea as the web manifest's `short_name`). `name` stays the
+app's name everywhere else (window titles, Settings, app lists, the Store). A missing or malformed `short_name` means
+`name` is used; it is never a reason to refuse the app.
+
+```yaml
+name: WizardOS Tracker
+short_name: Tracker
+```
 
 ## State storage
 
