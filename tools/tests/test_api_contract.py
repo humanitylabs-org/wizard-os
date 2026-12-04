@@ -70,8 +70,6 @@ class ParseTests(unittest.TestCase):
             "/wizard/v1/wizard-apps", "/wizard/v1/index/search", "/wizard/v1/index/tags", "/wizard/v1/index/apps/{owner}/{repo}",
             "/wizard/v1/schedules", "/wizard/v1/schedules/{id}",
             "/wizard/v1/schedules/{id}/run", "/wizard/v1/schedules/import-hermes",
-            # Change number companion wizard-agent-service#824.
-            "/wizard/v1/changes",
         })
 
     def test_normalise(self):
