@@ -36,6 +36,12 @@ James, 1 Dec 2026 ([#1205](https://github.com/humanitylabs-org/wizard-os/issues/
 - **Actions: one or two.** An app gives them through `WizardApp.titlebar.set([...])` (icon buttons: `search`, `qr`, `settings`, `more`, `prev`, `next`), each a 44 px target with a 20 px icon. More than two: the rest go behind one `more` (⋯) button that opens the app's own menu. Primary controls for the list itself (filters, composer, new item) stay in the bottom bar (rule 8).
 - **Desktop:** the window's title bar is the header; it already names every app the same way and keeps the window buttons.
 - **Outside Wizard** (a plain browser tab) the kit's `.wz-head` is the app's title.
+- **One app frame (wizard-ux [#2544](https://github.com/humanitylabs-org/wizard-ux/issues/2544), shell switch `wizard/app-frame`, off until James says yes):** while the switch is on, every app sits in the frame Agents' list wears, so switching apps moves only the name and the buttons.
+  - **Header (phone):** 56 px (6 px above, 2 px below); the name 16 px from the edge in `600 1.125rem/1.2`; two fixed 40 px places at the right, 2 px apart and 8 px from the edge, 20 px outline glyphs (a sparse glyph such as the chat-list bubble may draw at 21-22 px so its ink matches). The app gives its actions through `WizardApp.titlebar.set([...])` (adds `compose`): the `search` tool always takes the left place, the one other action (with an icon) the right place; more, or a word-only action, share one More (⋯) that Wizard lists. With Search alone the right place stays empty (the shell's chat-list button may take it). Back, menus and filters never sit left of the name.
+  - **Tabs:** an app with local tabs gives them through `WizardApp.tabs.set([{ id, label, count?, on?, menu? }], onTab)`; Wizard draws them in Agents' 36 px tab bar right above its phone bar, in the same rectangle. The app gives labels and state only; it never works out the phone's safe area or a gap to the phone bar itself.
+  - **The app is told:** `html[data-wz-frame]` (Appearance `frame: true`). Under it the app draws no header, title or tab bar of its own (hide them once `titlebar.set` / `tabs.set` resolve `true`), and `titlebar.set({own: true})` is refused. Content stays the app's own.
+  - **Desktop:** the header keeps its size and the name its place; the actions take two fixed places at the right end (Search left), so Search does not move when another app comes into the pane.
+  - **Check:** `node tools/app-frame-check.cjs <app>` (wizard-ux) hosts the app in the phone shell with the switch on and fails an own-header request, a second title or an empty band of the app's own.
 
 ### 4. One pop-up: the sheet
 - Every pop-up inside an app is a `<dialog class="wz-sheet">`. In narrow windows it is a **bottom sheet**: full width, rounded top and a grip. In wide windows it is a **centred card**, 520 px at most.
@@ -91,6 +97,7 @@ Source: `wizard-ux/web/core/{skin-host.js,experience.js,slots.json}`, `web/tweak
 - [ ] Every pop-up is a `.wz-sheet` that closes with ×, Esc, outside tap, Back and swipe-down.
 - [ ] Connector apps follow pattern 5: status card, accounts, one primary action, details collapsed.
 - [ ] No own title header in a window: the shell's standard header (rule 3) names the app, and its one or two top actions go through `WizardApp.titlebar`. No hex colours in app CSS.
+- [ ] Under Wizard's app frame (`html[data-wz-frame]`): Search and the one action through `WizardApp.titlebar`, local tabs through `WizardApp.tabs`, no own header or tab bar; `tools/app-frame-check.cjs` passes.
 - [ ] Narrow windows follow rule 8: feeds and inboxes have newest at the bottom, and primary controls sit in a bottom bar; read-from-top and ranked screens, and messaging apps' conversation lists, are not flipped.
 
 ## Component contract (normative)

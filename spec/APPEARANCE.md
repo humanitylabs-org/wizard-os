@@ -47,6 +47,7 @@ The shell posts one typed message to each app frame; the app's small client vali
 | `reader-surface` | Behind long-form reading (same as canvas today; a skin may deepen it) |
 
 - `presentation` is `window`, `immersive` (fullscreen) or `standalone`. It describes the host; it never dictates the app's layout.
+- `frame: true` (optional; wizard-ux#2544, shell switch `wizard/app-frame`): the shell draws the app's only header and its tabs (style/APP-DESIGN-RULES.md rule 3, One app frame). The app client sets `html[data-wz-frame]`; the app then gives its title actions through `WizardApp.titlebar.set` and its tabs through `WizardApp.tabs.set` and draws none of its own. Absent means the app keeps its own.
 - The app announces `wizard:appearance:ready`; the shell replies with the current context; the app acknowledges each applied `revision`. Stale revisions are ignored. Changes are pushed, never polled, and never reload the app (scroll, reading position and playback survive).
 - Both sides check exact origin, source window and schema. Token values are colours only (no `url()`, no `;{}`); an appearance message grants no data, API, microphone or agent rights.
 - Iframe colour schemes must match the host (`color-scheme: inherit` on the frame) or the browser paints an opaque backdrop.
