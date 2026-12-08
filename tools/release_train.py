@@ -1085,9 +1085,6 @@ def _hf_names(hf: list[dict]) -> str:
 # no-release-blocker gate, the installed upgrade test and promote_stable's own soak gate still apply to it.
 # WIZARD_TRAIN_SOAK_BY_CUT=0 restores the old rule (only the current latest, once it is 72h old).
 SOAK_BY_CUT = os.environ.get("WIZARD_TRAIN_SOAK_BY_CUT", "1") != "0"
-# Dispatch-only (release-promote.yml skip_upgrade_test): a hotfix-lane promotion skips the KVM upgrade test because the
-# owner hand-tests the release himself (sprint mode). Scheduled runs never set it.
-SKIP_UPGRADE_TEST = os.environ.get("WIZARD_TRAIN_SKIP_UPGRADE_TEST") == "1"
 
 
 def latest_history(wos: Path, ref: str = "origin/main") -> dict[str, float]:
@@ -1363,15 +1360,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     # The upgrade test from the CURRENT stable, on a disposable guest, with the public command.
     out = work / f"rig-{V}.json"
     cmd = [sys.executable, str(RIG), "run", "--from", frm, "--to", V, "--out", str(out), *rig_args]
-    # Owner hand test instead (sprint mode, Miguel): a dispatched hotfix-lane promotion may skip the rig. Never on a
-    # schedule, never without a hotfix: the normal soaked gate always runs it.
-    skip_rig = SKIP_UPGRADE_TEST and mode == "soaked" and bool(rep.get("hotfixes"))
-    if skip_rig:
-        step(f"upgrade test {frm} -> {V} SKIPPED (owner hand test, WIZARD_TRAIN_SKIP_UPGRADE_TEST)")
-        r = subprocess.CompletedProcess(cmd, 0)
-        out.write_text(json.dumps({"passed": True, "problems": [], "rundir": "", "upgrade": {"seconds": None},
-                                   "install_from": frm, "skipped": True}))
-    elif dry:
+    if dry:
         local = work / "local-releases"
         shutil.rmtree(local, ignore_errors=True)
         shutil.copytree(mwt / "releases", local)     # the mirror as it would be after merge (+ hermes-lock.json)
@@ -1388,14 +1377,11 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
         return rep
     # Evidence + promotion.
     evidence_rel = f"docs/acceptance/promote-{V}.md"
-    rig_md = (f"Upgrade test {frm} -> {V} NOT run: skipped on the owner's word for a hotfix-lane promotion (sprint "
-              "mode); the owner's own fresh-install hand test replaces it.\n" if skip_rig
-              else Path(rig["rundir"], "report.md").read_text())
-    reason = (f"Release train: merged Recommended fixes ({'; '.join(fix_notes) or 'none: forced proof run'}). "
-              + (f"Upgrade test {frm} -> {V} skipped (owner hand test, sprint mode)." if skip_rig else
-                 f"Installed upgrade {frm} -> {V} passed on a disposable KVM guest (public os.sh"
-                 f"{', candidate served locally' if dry else ''}): {(rig.get('upgrade') or {}).get('seconds')} s, "
-                 "pinned, 0 failed checks, doctors 0 FAIL, the owner's Hermes config/.env/SOUL unchanged.")
+    rig_md = Path(rig["rundir"], "report.md").read_text()
+    reason = (f"Release train: merged Recommended fixes ({'; '.join(fix_notes) or 'none: forced proof run'}). Installed "
+              f"upgrade {frm} -> {V} passed on a disposable KVM guest (public os.sh"
+              f"{', candidate served locally' if dry else ''}): {(rig.get('upgrade') or {}).get('seconds')} s, pinned, "
+              "0 failed checks, doctors 0 FAIL, the owner's Hermes config/.env/SOUL unchanged."
               + (f" It starts from {frm}, the Stable boxes run (the {WAM} mirror); wizard-os's stable pointer said "
                  f"{stable}, whose mirror never merged." if frm != stable else ""))
     notes = ("Ride-alongs onto Stable: " + "; ".join(f"{x['repo'].split('/')[1]}#{x['number']} [{tier(x)}] {x['title'][:80]}"
