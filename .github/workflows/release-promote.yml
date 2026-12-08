@@ -18,10 +18,6 @@ on:
         description: "Local only: stop before any push, PR or merge"
         type: boolean
         default: true
-      skip_upgrade_test:
-        description: "Owner hand test instead of the KVM upgrade test (hotfix-lane promotions only; sprint mode)"
-        type: boolean
-        default: false
 concurrency:
   group: release-train
   cancel-in-progress: false
@@ -73,13 +69,11 @@ jobs:
           echo "WIZARD_RIG_DIR=$RUNNER_TEMP/rig" >> "$GITHUB_ENV"
       - name: Log in as the WizardOS Builder app
         run: tools/builder_app_login.sh
-      - if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_upgrade_test) }}
-        uses: ./.github/actions/upgrade-rig-setup
+      - uses: ./.github/actions/upgrade-rig-setup
       - name: Promote latest (upgrade test, promotion PR, checked mirror)
         run: |
           args=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then args="--dry-run"; fi
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.skip_upgrade_test }}" = "true" ]; then export WIZARD_TRAIN_SKIP_UPGRADE_TEST=1; fi
           timeout 9600 python3 tools/release_train.py promote-soaked $args
       - if: always()
         uses: actions/upload-artifact@v4
