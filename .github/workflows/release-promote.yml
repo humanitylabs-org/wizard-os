@@ -1,5 +1,7 @@
 # For everyone: promote the newest For testers (latest) release to For everyone (stable) once it has been latest for
-# >= 72h and no issue labelled `release-blocker` is open in the org. Proposed with the DECISIONS amendment of #75
+# >= 72h and no issue labelled `release-blocker` is open in the org. While tools/release_train.py TESTERS_ARE_EVERYONE
+# is on (Miguel, 8 Dec 2026, until launch) there is no soak: release-cut.yml promotes each cut in the same run, and
+# this schedule only catches one that stopped half way. Proposed with the DECISIONS amendment of #75
 # (docs/RELEASE_AUTOMATION.md). Nothing runs until this is merged. A cheap gate (`promote-soaked --check`, wizard-os
 # only) runs first; only when a promotion is due does the job enable KVM, install qemu and run
 # tools/release_train.py promote-soaked: the installed upgrade test from the current stable on a disposable KVM

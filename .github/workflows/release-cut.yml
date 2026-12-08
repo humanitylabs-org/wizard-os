@@ -6,6 +6,10 @@
 # until the window ends and then cuts (`cut --wait-deferred`, wizard-os#669; the old RELEASE_CUT_PENDING sweep needed a
 # repo variable the builder app can't write, so a deferred cut waited for the daily sweep).
 # Mirror PRs merge on the automated `release-mirror/byte-identical` check (DECISIONS #96 as amended).
+# Testers are everyone (Miguel, 8 Dec 2026, until launch): while tools/release_train.py TESTERS_ARE_EVERYONE is True,
+# the `everyone` job promotes the release just cut to For everyone in the same run (promote-soaked: no soak, the
+# installed upgrade test, no open release-blocker, the checked mirror). Set the switch to False at launch and this job
+# only checks and ends; release-promote.yml's 72h train takes over again unchanged.
 # Runner: GitHub-hosted by default; the wizard-os repository variable RELEASE_RUNNER moves it to a self-hosted
 # runner label later (docs/RELEASE_AUTOMATION.md, "Moving to the Mac").
 name: Release cut (For testers)
@@ -54,4 +58,48 @@ jobs:
         with:
           name: release-cut-report
           path: ${{ runner.temp }}/release-train/reports/
+          if-no-files-found: ignore
+  everyone:
+    # For everyone follows each For testers cut while TESTERS_ARE_EVERYONE is on (see the header). Same steps as
+    # release-promote.yml's promote job, after a cheap gate.
+    needs: cut
+    if: "!cancelled() && needs.cut.result == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)"
+    runs-on: ${{ vars.RELEASE_UPGRADE_RUNNER || 'ubuntu-latest' }}   # x86_64 Linux with /dev/kvm
+    timeout-minutes: 180
+    env:
+      BUILDER_APP_KEY: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
+      WIZARD_TRAIN_BUDGET_S: "9000"
+      WIZARD_RIG_GITHUB_API_TOKEN: ${{ github.token }}
+      WIZARD_TRAIN_GIT_NAME: wizardos-builder[bot]
+      WIZARD_TRAIN_GIT_EMAIL: 355658529+wizardos-builder[bot]@users.noreply.github.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Work dirs
+        run: |
+          echo "WIZARD_TRAIN_HOME=$RUNNER_TEMP/release-train" >> "$GITHUB_ENV"
+          echo "WIZARD_RIG_DIR=$RUNNER_TEMP/rig" >> "$GITHUB_ENV"
+      - name: Log in as the WizardOS Builder app
+        run: tools/builder_app_login.sh
+      - name: Testers are everyone, and is a promotion due? (no open release-blocker)
+        id: gate
+        run: |
+          set -o pipefail
+          python3 tools/release_train.py promote-soaked --check | tee "$RUNNER_TEMP/gate.out"
+          if grep -q '^testers_are_everyone=true' "$RUNNER_TEMP/gate.out" && grep -q '^due=true' "$RUNNER_TEMP/gate.out"; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "due=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.due == 'true'
+        uses: ./.github/actions/upgrade-rig-setup
+      - name: Promote the new For testers release to For everyone (upgrade test, promotion PR, checked mirror)
+        if: steps.gate.outputs.due == 'true'
+        run: timeout 9600 python3 tools/release_train.py promote-soaked
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-everyone-report
+          path: |
+            ${{ runner.temp }}/release-train/reports/
+            ${{ runner.temp }}/rig/runs/*/report.*
           if-no-files-found: ignore
