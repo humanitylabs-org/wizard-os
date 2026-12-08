@@ -222,7 +222,20 @@ def shape(rel: dict) -> list[str]:
         d = defaults.get(slot)
         if not isinstance(d, dict) or d.get("app") != app:
             errs.append(f"default_apps.{slot}: must name {app}")
-    return errs + hermes_shape(rel)
+    return errs + stock_shape(rel) + hermes_shape(rel)
+
+
+def stock_shape(rel: dict) -> list[str]:
+    """`stock_runtipi` (wizard-os#822): the channels whose boxes this release moves to stock Runtipi (WAM
+    docs/stock-runtipi.md). Absent = no box moves, and boxes a release moved go back to the App Manager."""
+    if "stock_runtipi" not in rel:
+        return []
+    s = rel["stock_runtipi"]
+    chans = s.get("channels") if isinstance(s, dict) else None
+    if (not isinstance(chans, list) or not chans or len(set(map(str, chans))) != len(chans)
+            or any(c not in ("latest", "stable") for c in chans)):
+        return ["stock_runtipi: expected {\"channels\": [...]} naming latest and/or stable"]
+    return []
 
 
 def on_branch(repo: str, sha: str, branch: str) -> tuple[bool, str]:

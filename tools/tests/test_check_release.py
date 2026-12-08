@@ -56,6 +56,15 @@ class Shape(unittest.TestCase):
         self.assertEqual(p.returncode, 1, p.stdout)
         self.assertIn("FAIL", p.stdout)
 
+    def test_the_stock_runtipi_setting_names_known_channels(self):
+        sys.path.insert(0, str(HERE.parent))
+        import check_release
+        for ok in ({"channels": ["latest"]}, {"channels": ["latest", "stable"]}):
+            self.assertEqual(check_release.stock_shape({"stock_runtipi": ok}), [])
+        self.assertEqual(check_release.stock_shape({}), [])
+        for bad in ({"channels": []}, {"channels": ["beta"]}, ["latest"], {"channels": ["latest", "latest"]}):
+            self.assertTrue(check_release.stock_shape({"stock_runtipi": bad}), bad)
+
 
 # The pin fresh installs ran in 0.3.21: hermes-agent app e8ae558 builds FROM this image (checked 21 Oct 2026).
 SEPTEMBER_PIN = {
