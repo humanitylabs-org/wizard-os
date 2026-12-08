@@ -84,7 +84,11 @@ IMAGE_COMPONENTS = {"wizard-ux": (f"{ORG}/wizard-ux", "shell"),
 # `wam troubleshooter`, run by every full install and update) -> (repo, CI workflow that must be green on that main
 # commit, files the App Manager refuses a tree without). wizard-os#1123: the train never moved this pin, so from
 # 9 Nov 2026 every release kept 9088a25 and 18 merged Troubleshooter fixes reached no box.
-HOST_COMPONENTS = {"wizard-troubleshooter": (f"{ORG}/wizard-troubleshooter", "test", ("server.mjs", "bin/guardian.mjs"))}
+# wizard-setup: the first-run setup page (onboarding), moved out of the Try Wizard Mac app so its fixes ship as WizardOS
+# updates; installed by `wam setup-page` (spec/SETUP_PAGE.md). A release without its row gets it added on the next cut.
+HOST_COMPONENTS = {"wizard-troubleshooter": (f"{ORG}/wizard-troubleshooter", "test", ("server.mjs", "bin/guardian.mjs")),
+                   "wizard-setup": (f"{ORG}/wizard-setup", "test", ("server.py", "static/index.html"))}
+HOST_INSTALLERS = {"wizard-troubleshooter": "wam troubleshooter", "wizard-setup": "wam setup-page"}
 FIX_REPOS = {**{c: r for c, (r, _) in IMAGE_COMPONENTS.items()}, "wizard-app-manager": WAM,
              **{c: r for c, (r, _, _) in HOST_COMPONENTS.items()}}
 PUBLISH_WORKFLOW = "Publish public image"
@@ -374,7 +378,14 @@ def plan(work: Path, any_merge: bool = False) -> dict:
                  "unpublished": [], "moves": {}}
     for comp, repo in FIX_REPOS.items():
         if comp in HOST_COMPONENTS and comp not in L["components"]:
-            continue          # a release that never pinned it: boxes follow its main already (pinned_source)
+            # A release that never pinned it: boxes follow its main already (pinned_source). A For testers cut pins
+            # its newest green main commit from now on (first pin of wizard-setup).
+            if any_merge:
+                pub = published_host(comp, clone(repo, work), L)
+                if pub:
+                    out["moves"][comp] = pub
+                    out["components"][comp] = {"stable": None, "latest": None, "fixes": [], "published": pub}
+            continue
         d = clone(repo, work)
         l_c = L["components"][comp]["commit"]
         s_c = (S["components"].get(comp) or {}).get("commit") or l_c
@@ -464,15 +475,17 @@ def candidate_json(L: dict, version: str, moves: dict, stable: str, notes: list[
     names = []
     for comp, pub in moves.items():
         repo, slot = IMAGE_COMPONENTS.get(comp) or (FIX_REPOS[comp], None)
-        old = d["components"][comp]["commit"]
+        if comp in HOST_COMPONENTS and comp not in d["components"]:      # first pin
+            d["components"][comp] = {"repo": repo, "commit": "", "branch": "main"}
+        old = d["components"][comp]["commit"] or "none"
         mine = [n for n in notes if n.startswith(repo + "#")]
-        host = ("Host tooling, no image: installed by `wam troubleshooter` from exactly this commit. "
+        host = (f"Host tooling, no image: installed by `{HOST_INSTALLERS[comp]}` from exactly this commit. "
                 if comp in HOST_COMPONENTS else "")
         d["components"][comp].update(commit=pub["commit"], branch="main",
                                      note=f"{host}Official main at {pub['commit'][:8]} (release train)"
                                           + (": carries " + "; ".join(mine) if mine else ""))
         label = {"wizard-ux": "Wizard UX", "wizard-agent-service": "Agent Service",
-                 "wizard-troubleshooter": "Troubleshooter"}.get(comp, "App Manager")
+                 "wizard-troubleshooter": "Troubleshooter", "wizard-setup": "Setup page"}.get(comp, "App Manager")
         if comp in HOST_COMPONENTS:
             names.append(f"{label} {old[:8]} -> {pub['commit'][:8]}")
             continue
