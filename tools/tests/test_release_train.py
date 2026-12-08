@@ -26,6 +26,12 @@ def setUpModule():
     p = mock.patch.object(rt, "hotfix_prs", return_value=[])
     p.start()
     unittest.addModuleCleanup(p.stop)
+    # The soak machinery stays for launch (TESTERS_ARE_EVERYONE off): these tests run it with the switch off, the
+    # subprocess ones too. TestersAreEveryone below turns it on.
+    for q in (mock.patch.object(rt, "TESTERS_ARE_EVERYONE", False),
+              mock.patch.dict("os.environ", {"WIZARD_TRAIN_TESTERS_ARE_EVERYONE": "0"})):
+        q.start()
+        unittest.addModuleCleanup(q.stop)
 
 
 class Tiers(unittest.TestCase):
@@ -1123,7 +1129,7 @@ class PromotionProvenance(unittest.TestCase):
         src = (HERE.parent / "release_train.py").read_text()
         i_frm = src.index("frm = boxes_stable(wam, stable, V)")
         self.assertLess(i_frm, src.index('cmd = [sys.executable, str(RIG), "run", "--from", frm, "--to", V'))
-        self.assertEqual(src.count('"promote", V, "--from", frm'), 3)
+        self.assertEqual(src.count('"promote", V, "--from", frm'), 4)
 
     def test_a_merged_stable_mirror_closes_older_stalled_stable_mirrors(self):
         prs = [{"number": 1175, "headRefName": "promote/0.3.483-mirror-train", "url": "u1175"},
@@ -1139,3 +1145,68 @@ class PromotionProvenance(unittest.TestCase):
             self.assertEqual(rt.close_replaced_mirrors("0.3.500", "x", lambda m: None), ["#1150"])   # cut mirrors as before
         src = (HERE.parent / "release_train.py").read_text()
         self.assertIn('close_replaced_mirrors(V, rep["promote_mirror_pr"], step, PROMOTE_MIRROR_BRANCH)', src)
+
+
+class TestersAreEveryone(unittest.TestCase):
+    """Miguel, 8 Dec 2026: For testers builds go to For everyone too until launch, behind one switch."""
+
+    def test_the_switch_is_on_by_default_and_env_turns_it_off(self):
+        src = (HERE.parent / "release_train.py").read_text()
+        self.assertIn('TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "1") != "0"', src)
+        for env, want in (({}, "true"), ({"WIZARD_TRAIN_TESTERS_ARE_EVERYONE": "0"}, "false")):
+            e = {k: v for k, v in __import__("os").environ.items() if k != "WIZARD_TRAIN_TESTERS_ARE_EVERYONE"}
+            done = subprocess.run([sys.executable, "-c", "import release_train as rt; print(str(rt.TESTERS_ARE_EVERYONE).lower())"],
+                                  cwd=HERE.parent, env={**e, **env}, capture_output=True, text=True, check=True)
+            self.assertEqual(done.stdout.strip(), want)
+
+    def test_latest_is_due_at_once_with_no_soak(self):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
+                mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch.object(rt, "soaked_for", side_effect=AssertionError("no soak measured")):
+            due, why, hours, hf, v = rt.soak_gate("0.3.700", "0.3.702", Path("/nonexistent"))
+        self.assertEqual((due, why, hours, hf, v), (True, "", None, [], "0.3.702"))
+
+    def test_a_release_blocker_still_holds_it(self):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
+                mock.patch.object(rt, "release_blockers", return_value=["u1 broken"]):
+            due, why, _, _, v = rt.soak_gate("0.3.700", "0.3.702", Path("/nonexistent"))
+        self.assertFalse(due)
+        self.assertTrue(why.startswith("HELD: 1 open release-blocker"), why)
+
+    def test_nothing_to_promote_when_stable_is_latest(self):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
+                mock.patch.object(rt, "release_blockers", side_effect=AssertionError("not asked")):
+            due, why, _, _, _ = rt.soak_gate("0.3.702", "0.3.702", Path("/nonexistent"))
+        self.assertFalse(due)
+        self.assertTrue(why.startswith("nothing to promote"), why)
+
+    def test_check_prints_the_switch(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rt, "STATE", Path(d)), \
+                mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
+                mock.patch.object(rt, "clone", return_value=Path(d)), \
+                mock.patch.object(rt, "show", side_effect=lambda repo, ref, f: "0.3.702\n" if f.endswith("latest") else "0.3.700\n"), \
+                mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            self.assertEqual(rt.main(["--work", d, "promote-soaked", "--check"]), 0)
+        self.assertIn("due=true\ntesters_are_everyone=true\n", out.getvalue())
+
+    def test_promotion_is_a_recorded_fast_track(self):
+        src = (HERE.parent / "release_train.py").read_text()
+        branch = src[src.index('if mode == "soaked" and rep.get("testers_are_everyone"):'):]
+        branch = branch[:branch.index("elif mode")]
+        self.assertIn('"--fast-track"', branch)
+        self.assertIn("EVERYONE_REASON", branch)
+        # The installed upgrade test still runs before any promotion.
+        self.assertLess(src.index("cmd = [sys.executable, str(RIG)"), src.index('rep.get("testers_are_everyone"):   #'))
+
+    def test_release_cut_promotes_in_the_same_run(self):
+        wf = (ROOT / ".github" / "workflows" / "release-cut.yml").read_text()
+        job = wf[wf.index("\n  everyone:\n"):]
+        self.assertIn("needs: cut", job)
+        self.assertIn("inputs.dry_run", job)        # never after a dry-run cut
+        self.assertIn("grep -q '^testers_are_everyone=true'", job)
+        self.assertIn("python3 tools/release_train.py promote-soaked --check", job)
+        self.assertIn("timeout 9600 python3 tools/release_train.py promote-soaked\n", job)
+        self.assertIn("uses: ./.github/actions/upgrade-rig-setup", job)
+        self.assertIn("group: release-train", wf)
+

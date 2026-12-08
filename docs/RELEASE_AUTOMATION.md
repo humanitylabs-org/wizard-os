@@ -21,6 +21,15 @@ owner step below is done.
 
 ## Automation
 
+> **Testers are everyone, for now (Miguel, 8 Dec 2026):** "For testers builds go to For everyone too, and we separate
+> them again once we launch." One switch: `TESTERS_ARE_EVERYONE` in `tools/release_train.py` (on; the env
+> `WIZARD_TRAIN_TESTERS_ARE_EVERYONE=0` turns it off for one run). While on, `release-cut.yml`'s `everyone` job runs
+> `promote-soaked` right after each cut in the same run: no soak, the installed upgrade test from the current stable,
+> no open `release-blocker`, `promote_stable.py promote --fast-track` with the recorded reason, the checked mirror.
+> `release-promote.yml` keeps its schedule and catches a promotion that stopped half way. At launch, set the switch to
+> `False`: everything below applies again unchanged. (The Try Wizard Mac app and the Android app have one release
+> line; only WizardOS keeps the two channels.)
+
 1. **Cut** — `.github/workflows/release-cut.yml` → `tools/release_train.py cut`.
    Triggers: `repository_dispatch: component-published` sent by each component's `release-train-notify.yml`
    (`workflow_run` after a green `Publish public image` on main for wizard-ux and wizard-agent-service, after a

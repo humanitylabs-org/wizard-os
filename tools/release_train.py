@@ -1086,6 +1086,15 @@ def _hf_names(hf: list[dict]) -> str:
 # WIZARD_TRAIN_SOAK_BY_CUT=0 restores the old rule (only the current latest, once it is 72h old).
 SOAK_BY_CUT = os.environ.get("WIZARD_TRAIN_SOAK_BY_CUT", "1") != "0"
 
+# THE SWITCH: testers are everyone (Miguel, 8 Dec 2026: "For now, WizardOS For testers builds go to For everyone
+# too, and we separate them again once we launch"). While True, every For testers release is promoted to For everyone
+# right after its cut (release-cut.yml's `everyone` job, and any promote-soaked run): no soak, recorded as a
+# fast-track. The installed upgrade test, an open release-blocker issue and the checked mirror still stop it.
+# At launch set this to False (or the env WIZARD_TRAIN_TESTERS_ARE_EVERYONE=0): the 72h soak train comes back as is.
+TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "1") != "0"
+EVERYONE_REASON = ("Testers are everyone for now (Miguel, 8 Dec 2026: For testers builds go to For everyone too until "
+                   "launch; release_train.TESTERS_ARE_EVERYONE)")
+
 
 def latest_history(wos: Path, ref: str = "origin/main") -> dict[str, float]:
     """version -> unix time releases/latest first named it on <ref>. Reads git objects only, so it works in the
@@ -1136,6 +1145,13 @@ def soak_gate(stable: str, latest: str, wos: Path) -> tuple[bool, str, float | N
     Cheap: wizard-os only (plus GitHub API reads for the hotfix lane)."""
     if _key(latest) <= _key(stable):
         return False, f"nothing to promote: For everyone ({stable}) already has latest ({latest})", None, [], latest
+    if TESTERS_ARE_EVERYONE:
+        # No soak: latest goes to For everyone now. An open release-blocker still holds it.
+        blockers = release_blockers()
+        if blockers:
+            return False, (f"HELD: {len(blockers)} open {BLOCKER_LABEL} issue(s): " + "; ".join(blockers)
+                           + f". Stable stays {stable}."), None, [], latest
+        return True, "", None, [], latest
     need, hf = hotfix_soak(wos, stable, latest)
     hours = soaked_for(latest, wos)
     version = latest
@@ -1242,9 +1258,14 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
         p["candidate"], p["cut"], p["moves"] = version, False, {}
         if hotfixes:
             rep["hotfixes"] = hotfixes
-        step(f"{version} soaked {'0h (immediate hotfix)' if hours is None else f'{hours:.0f}h'} on For testers; no open "
-             f"{BLOCKER_LABEL}{f'; hotfix lane: {_hf_names(hotfixes)}' if hotfixes else ''}"
-             f"{f' (soak by cut age, wizard-os#416: latest {latest} is newer)' if version != latest else ''}")
+        if TESTERS_ARE_EVERYONE:
+            rep["testers_are_everyone"] = True
+            step(f"{version} goes to For everyone right after its For testers cut (TESTERS_ARE_EVERYONE); no open "
+                 f"{BLOCKER_LABEL}")
+        else:
+            step(f"{version} soaked {'0h (immediate hotfix)' if hours is None else f'{hours:.0f}h'} on For testers; no open "
+                 f"{BLOCKER_LABEL}{f'; hotfix lane: {_hf_names(hotfixes)}' if hotfixes else ''}"
+                 f"{f' (soak by cut age, wizard-os#416: latest {latest} is newer)' if version != latest else ''}")
     step(f"stable {stable}, latest {latest}; waiting fixes: {len(p['waiting_fixes'])}; to move: {sorted(p['moves'])}")
     for m in p["manual"] + p["unpublished"]:
         step(f"not in this train: {m}")
@@ -1341,7 +1362,9 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
             wait_public(f"{V}.json", sha(rel_json))
     if mode == "cut":
         rep["outcome"] = (f"CUT {V} onto For testers (latest){' (dry run, local only)' if dry else ''}; For everyone "
-                          f"stays {stable} until {V} has soaked {SOAK_HOURS}h with no {BLOCKER_LABEL}.")
+                          + (f"follows now (TESTERS_ARE_EVERYONE: promote-soaked, upgrade test from {stable})."
+                             if TESTERS_ARE_EVERYONE else
+                             f"stays {stable} until {V} has soaked {SOAK_HOURS}h with no {BLOCKER_LABEL}."))
         return rep
     # Features go to early testers first: a feature candidate stays on Latest for the normal soak (owner rule).
     if cls != "fix" and not feature_fast_track and mode != "soaked":
@@ -1387,7 +1410,9 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     notes = ("Ride-alongs onto Stable: " + "; ".join(f"{x['repo'].split('/')[1]}#{x['number']} [{tier(x)}] {x['title'][:80]}"
                                                      for x in prs) + ("; " + "; ".join(items) if items else "")
              + ". Not checked: real Tailscale/HTTPS/Serve, real chats and sign-ins, phones, a fresh install.")
-    why = ([f"{V} carries hotfix {_hf_names(rep['hotfixes'])}: hotfix lane (wizard-os#434), shortened soak with no "
+    why = ([f"{EVERYONE_REASON}: {V} goes to For everyone right after its For testers cut, with no open "
+            f"{BLOCKER_LABEL} issue, recorded as a fast-track."] if rep.get("testers_are_everyone") else
+           [f"{V} carries hotfix {_hf_names(rep['hotfixes'])}: hotfix lane (wizard-os#434), shortened soak with no "
             f"open {BLOCKER_LABEL} issue, recorded as a fast-track."] if mode == "soaked" and rep.get("hotfixes") else
            [f"{V} soaked {SOAK_HOURS}h+ on For testers (latest) with no open {BLOCKER_LABEL} issue (For everyone "
             "promotion, normal gate, no fast-track)."] if mode == "soaked" else (p["waiting_fixes"] or ["(none: forced proof run)"]))
@@ -1409,7 +1434,11 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     else:
         sh(["git", "-C", str(wt), "checkout", "-q", "-B", branch_promo])   # dry: stacked on the local cut commit
     evidence = f"https://github.com/{WOS}/blob/main/{evidence_rel}"
-    if mode == "soaked" and rep.get("hotfixes"):   # hotfix lane: the soak is waived on the record (DECISIONS #82)
+    if mode == "soaked" and rep.get("testers_are_everyone"):   # no soak while testers are everyone
+        sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", frm, "--evidence", evidence, "--fast-track",
+            "--classification", cls, "--reason", f"{EVERYONE_REASON}; no open {BLOCKER_LABEL}. " + reason,
+            "--notes", notes], cwd=wt)
+    elif mode == "soaked" and rep.get("hotfixes"):   # hotfix lane: the soak is waived on the record (DECISIONS #82)
         sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", frm, "--evidence", evidence, "--fast-track",
             "--classification", cls, "--reason", f"Hotfix lane (wizard-os#434): {_hf_names(rep['hotfixes'])} "
             f"(issues {', '.join(sorted({h['issue'] for h in rep['hotfixes']}))}); no open {BLOCKER_LABEL}. " + reason,
@@ -1533,6 +1562,7 @@ def main(argv: list[str] | None = None) -> int:
         except Stop as e:
             due, why = False, f"STOPPED: {e}"
         print(f"due={'true' if due else 'false'}")
+        print(f"testers_are_everyone={'true' if TESTERS_ARE_EVERYONE else 'false'}")
         print(why or "due: latest has soaked with no release-blocker; run promote-soaked")
         return 0
     if a.cmd == "finish-mirror":
