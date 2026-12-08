@@ -208,6 +208,7 @@ class Troubleshooter(unittest.TestCase):
         src = (HERE.parent / "release_train.py").read_text()
         block = src[src.index("def plan("):src.index("def next_version(")]
         self.assertEqual(block.count("published_host(comp, d, L)"), 2)
+        self.assertEqual(block.count("published_host(comp, clone(repo, work), L)"), 1)   # first pin
 
     def test_a_release_without_the_pin_is_listed_not_a_crash(self):
         S = {"version": "1", "components": {c: {"commit": "a" * 40} for c in rt.FIX_REPOS if c != "wizard-troubleshooter"},
@@ -229,6 +230,62 @@ class Troubleshooter(unittest.TestCase):
                 mock.patch.object(rt, "merged_prs", side_effect=lambda repo, *a: [p for p in prs if p["repo"] == repo]):
             cls, items, got = rt.ride_alongs(Path("/tmp"), S, C)
         self.assertEqual((cls, items, [p["number"] for p in got]), ("fix", [], [63]))
+
+
+
+class SetupPage(unittest.TestCase):
+    """The first-run setup page (humanitylabs-org/wizard-setup) is host tooling pinned like the Troubleshooter; a release
+    that never pinned it gets it on the next For testers cut."""
+    SP = "humanitylabs-org/wizard-setup"
+
+    def setUp(self):
+        latest = (ROOT / "releases" / "latest").read_text().strip()
+        self.L = json.loads((ROOT / "releases" / f"{latest}.json").read_text())
+
+    def test_it_is_a_host_component(self):
+        self.assertEqual(rt.FIX_REPOS["wizard-setup"], self.SP)
+        self.assertEqual(rt.HOST_COMPONENTS["wizard-setup"][1:], ("test", ("server.py", "static/index.html")))
+        self.assertEqual(rt.HOST_INSTALLERS["wizard-setup"], "wam setup-page")
+
+    def test_first_pin_adds_the_row_and_passes_check_release(self):
+        L = json.loads(json.dumps(self.L))
+        L["components"].pop("wizard-setup", None)
+        pub = {"commit": "e" * 40, "ci_run": "https://github.com/x/y/actions/runs/2"}
+        C = rt.candidate_json(L, "9.9.9", {"wizard-setup": pub}, "0.0.1", [])
+        row = C["components"]["wizard-setup"]
+        self.assertEqual((row["repo"], row["commit"], row["branch"]), (self.SP, "e" * 40, "main"))
+        self.assertIn("wam setup-page", row["note"])
+        self.assertIn("Setup page none -> eeeeeeee", C["name"])
+        for name in L["components"]:
+            self.assertEqual(C["components"][name], L["components"][name], name)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "9.9.9.json"
+            p.write_text(json.dumps(C, indent=2) + "\n")
+            r = subprocess.run([sys.executable, str(HERE.parent / "check_release.py"), "--offline", str(p)],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_plan_pins_it_on_a_cut_only(self):
+        L = json.loads(json.dumps(self.L)); L["components"].pop("wizard-setup", None)
+        S = json.loads(json.dumps(L))
+        files = {"releases/stable": "1.0.0\n", "releases/latest": "1.0.1\n",
+                 "releases/1.0.0.json": json.dumps(S), "releases/1.0.1.json": json.dumps(L)}
+        pub = {"commit": "e" * 40, "ci_run": "u"}
+        with mock.patch.object(rt, "clone", return_value=Path("/nonexistent")), \
+                mock.patch.object(rt, "show", side_effect=lambda repo, ref, path: files[path]), \
+                mock.patch.object(rt, "merged_prs", return_value=[]), \
+                mock.patch.object(rt, "is_ancestor", return_value=True), \
+                mock.patch.object(rt, "sh", return_value=""), \
+                mock.patch.object(rt, "lock_moves", return_value=[]), \
+                mock.patch.object(rt, "published", return_value=None), \
+                mock.patch.object(rt, "published_wam", return_value=None), \
+                mock.patch.object(rt, "next_version", return_value="1.0.2"), \
+                mock.patch.object(rt, "published_host", side_effect=lambda c, d, l: pub if c == "wizard-setup" else None):
+            cut = rt.plan(Path("/tmp"), any_merge=True)
+            fixes_only = rt.plan(Path("/tmp"), any_merge=False)
+        self.assertEqual(cut["moves"], {"wizard-setup": pub})
+        self.assertEqual((cut["candidate"], cut["cut"]), ("1.0.2", True))
+        self.assertNotIn("wizard-setup", fixes_only["moves"])
 
 
 class Classification(unittest.TestCase):
