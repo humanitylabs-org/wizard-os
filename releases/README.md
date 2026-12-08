@@ -264,6 +264,15 @@ new release stay on it; the next promoted release moves them on. To drop the pol
 itself, remove the `fast_track` branch from both gates (fast-tracked records then fail
 `check`, so move `stable` back first).
 
+### Stock Runtipi on one channel (wizard-os#822)
+
+`"stock_runtipi": {"channels": ["latest"]}` in a release moves every box on those channels from the App Manager
+(the Runtipi fork) to stock Runtipi on its next update; a later release without it (or without that channel) moves
+the boxes it moved back. Promotion only moves the `stable` pointer, so a promoted release that names only `latest`
+never moves a For everyone box: Stable follows only when a release names `stable` too. The train copies the setting
+forward with the rest of latest. How a box decides, and what holds a move: wizard-app-manager
+`docs/stock-runtipi.md`. `tools/check_release.py` refuses any other shape.
+
 ## Developer mode
 
 DECISIONS #97 (James, 24 Oct 2026). Not a channel. A box in developer mode installs and
