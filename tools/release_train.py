@@ -1103,8 +1103,9 @@ SOAK_BY_CUT = os.environ.get("WIZARD_TRAIN_SOAK_BY_CUT", "1") != "0"
 # too, and we separate them again once we launch"). While True, every For testers release is promoted to For everyone
 # right after its cut (release-cut.yml's `everyone` job, and any promote-soaked run): no soak, recorded as a
 # fast-track. The installed upgrade test, an open release-blocker issue and the checked mirror still stop it.
-# At launch set this to False (or the env WIZARD_TRAIN_TESTERS_ARE_EVERYONE=0): the 72h soak train comes back as is.
-TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "1") != "0"
+# Off since 9 Dec 2026 (Miguel's green light): For everyone moves only on Miguel's say, with a matching Mac disk;
+# release-promote.yml stays disabled and is run by hand. WIZARD_TRAIN_TESTERS_ARE_EVERYONE=1 turns the old rule back on.
+TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "0") == "1"
 EVERYONE_REASON = ("Testers are everyone for now (Miguel, 8 Dec 2026: For testers builds go to For everyone too until "
                    "launch; release_train.TESTERS_ARE_EVERYONE)")
 
