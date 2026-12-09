@@ -96,21 +96,22 @@ class HermesLockTests(unittest.TestCase):
         return {'hermes': copy.deepcopy(pin), 'default_apps': {'agent': copy.deepcopy(recipe)}}
 
     def test_promotion_record_passes_its_own_gate(self):
-        # wizard-app-manager#856: James approved v0.23.3 with holographic memory built in (wizard3).
+        # wizard-app-manager#1235: James chose v0.23.6 (startup media sweep off the event loop), go on 9 Dec.
         doc = lock.validate(copy.deepcopy(self.doc))
-        self.assertEqual((doc['state'], doc['hermes']['tag']), ('approved', 'v0.23.3'))
-        self.assertEqual(doc['promotion']['id'], 'hermes-v0.23.3-wizard3')
-        early = datetime(2026, 11, 27, 10, 0, tzinfo=timezone.utc)
+        self.assertEqual((doc['state'], doc['hermes']['tag']), ('approved', 'v0.23.6'))
+        self.assertEqual(doc['promotion']['id'], 'hermes-v0.23.6-wizard1')
+        early = datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc)
         with self.assertRaisesRegex(ValueError, 'future-dated'):
             lock.validate(copy.deepcopy(self.doc), early)
-        with patch.dict(os.environ, {'WIZARD_HERMES_PROMOTION': 'hermes-v0.23.3-wizard3'}):
-            self.assertEqual(lock.authorize(self.doc), 'hermes-v0.23.3-wizard3')
+        with patch.dict(os.environ, {'WIZARD_HERMES_PROMOTION': 'hermes-v0.23.6-wizard1'}):
+            self.assertEqual(lock.authorize(self.doc), 'hermes-v0.23.6-wizard1')
 
     def test_releases_on_each_replaced_pin_stay_valid_only_as_a_pair(self):
-        # wizard-app-manager#856: For everyone runs one replaced recipe (e8ae558f), For testers another (5876502e).
+        # wizard-app-manager#856: For everyone runs one replaced recipe (e8ae558f), For testers another (5876502e);
+        # wizard-app-manager#1235 put v0.23.3-wizard3 (63df40f0, For everyone's 0.3.727) in front of them.
         rows = self.doc['previous']
         self.assertIsInstance(rows, list)
-        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(rows), 3)
         lock.check_release(self.release(self.doc['hermes'], self.doc['agent_recipe']), self.doc)
         for prev in rows:
             lock.check_release(self.release(prev['hermes'], prev['agent_recipe']), self.doc)
