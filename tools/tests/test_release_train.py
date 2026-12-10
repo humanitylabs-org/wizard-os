@@ -1209,8 +1209,8 @@ class TestersAreEveryone(unittest.TestCase):
 
     def test_the_switch_is_off_by_default_and_env_turns_it_on(self):
         src = (HERE.parent / "release_train.py").read_text()
-        self.assertIn('TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "1") != "0"', src)
-        for env, want in (({}, "true"), ({"WIZARD_TRAIN_TESTERS_ARE_EVERYONE": "0"}, "false")):
+        self.assertIn('TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "0") == "1"', src)
+        for env, want in (({}, "false"), ({"WIZARD_TRAIN_TESTERS_ARE_EVERYONE": "1"}, "true")):
             e = {k: v for k, v in __import__("os").environ.items() if k != "WIZARD_TRAIN_TESTERS_ARE_EVERYONE"}
             done = subprocess.run([sys.executable, "-c", "import release_train as rt; print(str(rt.TESTERS_ARE_EVERYONE).lower())"],
                                   cwd=HERE.parent, env={**e, **env}, capture_output=True, text=True, check=True)
