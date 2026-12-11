@@ -7,6 +7,9 @@
 # tools/release_train.py promote-soaked: the installed upgrade test from the current stable on a disposable KVM
 # guest, then `promote_stable.py promote` WITHOUT --fast-track (promote_stable's own 72h soak gate), then the
 # byte-identity-checked mirror.
+# Mac disk first (Miguel, 11 Dec 2026): the gate also waits until a WizardOS disk for Mac carrying the release is
+# staged (try-wizard os-image.yml -f version=next -f wizardos=<V>, os/candidate.json); after the stable mirror merges
+# the train fires repository_dispatch wizardos-stable-moved at try-wizard, which switches os/latest.json in minutes.
 # Runners: the gate on RELEASE_RUNNER (default GitHub-hosted); the promote job, the only one needing KVM, on
 # RELEASE_UPGRADE_RUNNER (default GitHub-hosted ubuntu-latest, which has /dev/kvm; .github/actions/upgrade-rig-setup
 # applies GitHub's documented udev rule). Set it to a self-hosted x86_64 Linux/KVM runner label to move only that job.

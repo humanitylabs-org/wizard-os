@@ -26,6 +26,10 @@ def setUpModule():
     p = mock.patch.object(rt, "hotfix_prs", return_value=[])
     p.start()
     unittest.addModuleCleanup(p.stop)
+    # Nor downloads.aiwizards.com: a Mac disk for the candidate is staged unless a test says otherwise (MacDiskGate).
+    d = mock.patch.object(rt, "mac_disk_for", return_value="os/candidate.json")
+    d.start()
+    unittest.addModuleCleanup(d.stop)
     # The soak machinery stays for launch (TESTERS_ARE_EVERYONE off): these tests run it with the switch off, the
     # subprocess ones too. TestersAreEveryone below turns it on.
     for q in (mock.patch.object(rt, "TESTERS_ARE_EVERYONE", False),
@@ -1266,4 +1270,88 @@ class TestersAreEveryone(unittest.TestCase):
         self.assertIn("timeout 9600 python3 tools/release_train.py promote-soaked\n", job)
         self.assertIn("uses: ./.github/actions/upgrade-rig-setup", job)
         self.assertIn("group: release-train", wf)
+
+
+class MacDiskGate(unittest.TestCase):
+    """Promotion disk first (Miguel, 11 Dec 2026): For everyone moves only once a Mac disk carrying that release is
+    staged or public, so a fresh Mac install never updates WizardOS at first setup."""
+
+    def gate(self, staged, testers_are_everyone=True):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", testers_are_everyone), \
+                mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch.object(rt, "mac_disk_for", return_value=staged) as disk:
+            got = rt.soak_gate("0.3.776", "0.3.780", Path("/nonexistent"))
+        return got, disk
+
+    def test_no_disk_holds_the_promotion_and_says_how_to_build_it(self):
+        (due, why, _, _, v), disk = self.gate(None)
+        self.assertFalse(due)
+        self.assertEqual(v, "0.3.780")
+        disk.assert_called_once_with("0.3.780")
+        self.assertIn("WAITING FOR THE MAC DISK", why)
+        self.assertIn("gh workflow run os-image.yml -R humanitylabs-org/try-wizard -f version=next -f wizardos=0.3.780",
+                      why)
+        self.assertIn("Stable stays 0.3.776", why)
+
+    def test_a_staged_disk_lets_it_through(self):
+        (due, why, _, _, v), _ = self.gate("os/candidate.json")
+        self.assertEqual((due, why, v), (True, "", "0.3.780"))
+
+    def test_the_soaked_path_waits_for_the_disk_too(self):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", False), \
+                mock.patch.object(rt, "soaked_for", return_value=100.0), \
+                mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch.object(rt, "mac_disk_for", return_value=None):
+            due, why, _, _, _ = rt.soak_gate("0.3.776", "0.3.780", Path("/nonexistent"))
+        self.assertFalse(due)
+        self.assertIn("WAITING FOR THE MAC DISK", why)
+
+    def test_the_gate_can_be_switched_off(self):
+        with mock.patch.object(rt, "MAC_DISK_GATE", False):
+            (due, why, _, _, _), disk = self.gate(None)
+        self.assertTrue(due, why)
+        disk.assert_not_called()
+
+    def test_which_feeds_count(self):
+        feeds = {"os/candidate.json": {"wizardosRelease": "0.3.779"}, "os/latest.json": {"wizardosRelease": "0.3.776"},
+                 "os-beta/latest.json": {"wizardosRelease": "0.3.780"}}
+
+        def urlopen(req, timeout=20):
+            key = req.full_url.split(rt.MAC_DOWNLOADS + "/", 1)[1].split("?", 1)[0]
+            if key not in feeds:
+                raise OSError("404")
+            return mock.MagicMock(**{"__enter__.return_value.read.return_value": json.dumps(feeds[key]).encode()})
+        d = mock.patch.object(rt, "mac_disk_for", REAL_MAC_DISK_FOR)
+        with d, mock.patch.object(rt.urllib.request, "urlopen", side_effect=urlopen):
+            self.assertEqual(rt.mac_disk_for("0.3.780"), "os-beta/latest.json")
+            self.assertEqual(rt.mac_disk_for("0.3.779"), "os/candidate.json")
+            self.assertEqual(rt.mac_disk_for("0.3.770"), "os/latest.json")   # public disk already newer
+            self.assertIsNone(rt.mac_disk_for("0.3.781"))
+            feeds.clear()                                                    # unreadable: fails closed
+            self.assertIsNone(rt.mac_disk_for("0.3.780"))
+
+    def test_a_landed_promotion_tells_try_wizard_and_never_fails_on_it(self):
+        steps = []
+        with mock.patch.object(rt, "sh", return_value="") as sh:
+            rt.notify_mac_disk("0.3.780", steps.append)
+        cmd = sh.call_args[0][0]
+        self.assertEqual(cmd[:4], ["gh", "api", "-X", "POST"])
+        self.assertIn("repos/humanitylabs-org/try-wizard/dispatches", cmd)
+        self.assertIn("event_type=wizardos-stable-moved", cmd)
+        self.assertIn("client_payload[stable]=0.3.780", cmd)
+        self.assertIn("switches to the staged 0.3.780 disk", steps[-1])
+        with mock.patch.object(rt, "sh", side_effect=rt.Stop("HTTP 403")):
+            rt.notify_mac_disk("0.3.780", steps.append)
+        self.assertIn("could not tell", steps[-1])
+        self.assertIn("6-hourly", steps[-1])
+
+    def test_run_notifies_after_the_public_stable_pointer_moved(self):
+        src = (ROOT / "tools" / "release_train.py").read_text()
+        tail = src.split('wait_public("stable"', 1)[1]
+        self.assertLess(tail.index("notify_mac_disk(V, step)"), tail.index('rep["outcome"] = f"PROMOTED'))
+
+
+REAL_MAC_DISK_FOR = rt.mac_disk_for
+
+
 

@@ -1110,6 +1110,65 @@ EVERYONE_REASON = ("Testers are everyone for now (Miguel, 8 Dec 2026: For tester
                    "launch; release_train.TESTERS_ARE_EVERYONE)")
 
 
+# Promotion disk FIRST (Miguel, 11 Dec 2026: "anybody who does an install never has to also do an upgrade... we only
+# upgrade the install path once a build is also upgraded"). A fresh Mac installs the disk named by
+# downloads.aiwizards.com/os/latest.json; when releases/stable moved before a disk carrying it existed, every fresh
+# install in the ~1h disk build had to update WizardOS at first setup. So For everyone moves only once a Mac disk for
+# that very release is staged (try-wizard os-image.yml `-f version=next -f wizardos=<V>`, os/candidate.json) or
+# already public; after the stable mirror merges the train tells try-wizard (repository_dispatch
+# wizardos-stable-moved), whose os-image.yml switches os/latest.json to the staged disk within minutes.
+# WIZARD_TRAIN_MAC_DISK_GATE=0 turns the gate off (e.g. a rollback that must not wait for a disk).
+MAC_DISK_GATE = os.environ.get("WIZARD_TRAIN_MAC_DISK_GATE", "1") != "0"
+MAC_DOWNLOADS = os.environ.get("WIZARD_MAC_DOWNLOADS", "https://downloads.aiwizards.com").rstrip("/")
+MAC_DISK_FEEDS = ("os/candidate.json", "os/latest.json", "os-beta/latest.json")
+MAC_REPO = f"{ORG}/try-wizard"
+MAC_STABLE_EVENT = "wizardos-stable-moved"
+
+
+def mac_disk_for(version: str) -> str | None:
+    """The Mac disk feed (key) whose disk carries WizardOS <version> (os/latest.json: <version> or newer), or None.
+    Unreadable feeds count as no disk (fails closed: the promotion waits)."""
+    for key in MAC_DISK_FEEDS:
+        try:
+            req = urllib.request.Request(f"{MAC_DOWNLOADS}/{key}?v={int(time.time())}",
+                                         headers={"User-Agent": "curl/8 wizard-release-train", "Cache-Control": "no-cache"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                feed = json.loads(resp.read())
+        except (OSError, ValueError):
+            continue
+        rel = str((feed or {}).get("wizardosRelease") or "") if isinstance(feed, dict) else ""
+        if not VERSION.fullmatch(rel):
+            continue
+        if rel == version or (key == "os/latest.json" and _key(rel) >= _key(version)):
+            return key
+    return None
+
+
+def mac_disk_gate(version: str, stable: str) -> str:
+    """'' when <version> may go For everyone (a Mac disk carrying it is staged or public, or the gate is off);
+    otherwise the WAITING line that says how to build it."""
+    if not MAC_DISK_GATE:
+        return ""
+    if mac_disk_for(version):
+        return ""
+    return (f"WAITING FOR THE MAC DISK: no WizardOS disk for Mac carries {version} yet, so promoting it now would send "
+            f"every fresh Mac install through a WizardOS update at first setup. Build it first (~45-75 min): "
+            f"`gh workflow run os-image.yml -R {MAC_REPO} -f version=next -f wizardos={version}` (it stages "
+            f"{MAC_DOWNLOADS}/os/candidate.json), then promote again. Stable stays {stable}.")
+
+
+def notify_mac_disk(version: str, step) -> None:
+    """Tell try-wizard that For everyone is now <version>: its os-image.yml switches os/latest.json to the staged disk.
+    Best effort: its 6-hourly train does the same later."""
+    try:
+        sh(["gh", "api", "-X", "POST", f"repos/{MAC_REPO}/dispatches", "-f", f"event_type={MAC_STABLE_EVENT}",
+            "-f", f"client_payload[stable]={version}"], timeout=60)
+        step(f"told {MAC_REPO} ({MAC_STABLE_EVENT}): os/latest.json switches to the staged {version} disk in minutes")
+    except Exception as e:  # noqa: BLE001 - never fails a promotion that already landed
+        step(f"could not tell {MAC_REPO} that stable is {version} ({str(e)[:160]}); its 6-hourly disk train "
+             f"switches os/latest.json instead, or run `gh workflow run os-image.yml -R {MAC_REPO}` (empty version)")
+
+
 def latest_history(wos: Path, ref: str = "origin/main") -> dict[str, float]:
     """version -> unix time releases/latest first named it on <ref>. Reads git objects only, so it works in the
     train's --no-checkout clone (where there is no releases/ folder on disk). Unreadable history raises Stop."""
@@ -1165,6 +1224,9 @@ def soak_gate(stable: str, latest: str, wos: Path) -> tuple[bool, str, float | N
         if blockers:
             return False, (f"HELD: {len(blockers)} open {BLOCKER_LABEL} issue(s): " + "; ".join(blockers)
                            + f". Stable stays {stable}."), None, [], latest
+        disk = mac_disk_gate(latest, stable)
+        if disk:
+            return False, disk, None, [], latest
         return True, "", None, [], latest
     need, hf = hotfix_soak(wos, stable, latest)
     hours = soaked_for(latest, wos)
@@ -1194,6 +1256,9 @@ def soak_gate(stable: str, latest: str, wos: Path) -> tuple[bool, str, float | N
     if blockers:
         return False, (f"HELD: {len(blockers)} open {BLOCKER_LABEL} issue(s): " + "; ".join(blockers)
                        + f". Stable stays {stable}."), hours, hf, version
+    disk = mac_disk_gate(version, stable)
+    if disk:
+        return False, disk, hours, hf, version
     return True, "", hours, hf, version
 
 
@@ -1506,6 +1571,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
                                               need_checks=True, verify=lambda n, h: verify_mirror(wam, wos, pbase, n, h))
     close_replaced_mirrors(V, rep["promote_mirror_pr"], step, PROMOTE_MIRROR_BRANCH)
     wait_public("stable", hashlib.sha256((V + "\n").encode()).hexdigest())
+    notify_mac_disk(V, step)
     rep["outcome"] = f"PROMOTED {V} to stable ({cls}); was {frm}."
     return rep
 
