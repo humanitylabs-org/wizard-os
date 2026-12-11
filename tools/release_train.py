@@ -1105,7 +1105,7 @@ SOAK_BY_CUT = os.environ.get("WIZARD_TRAIN_SOAK_BY_CUT", "1") != "0"
 # fast-track. The installed upgrade test, an open release-blocker issue and the checked mirror still stop it.
 # Off since 9 Dec 2026 (Miguel's green light): For everyone moves only on Miguel's say, with a matching Mac disk;
 # release-promote.yml stays disabled and is run by hand. WIZARD_TRAIN_TESTERS_ARE_EVERYONE=1 turns the old rule back on.
-TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "1") != "0"  # TEMPORARY on for the next promotion (Miguel, 11 Dec 2026: fresh-Mac retest with the phone pane fix); reverted right after
+TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "0") == "1"
 EVERYONE_REASON = ("Testers are everyone for now (Miguel, 8 Dec 2026: For testers builds go to For everyone too until "
                    "launch; release_train.TESTERS_ARE_EVERYONE)")
 
