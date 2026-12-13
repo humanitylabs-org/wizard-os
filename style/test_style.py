@@ -218,4 +218,33 @@ class StyleCheck(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
+    def test_busy_button(self):
+        # wizard-ux#2879: one busy state for a button that starts work (at once, no double tap, error comes back).
+        import shutil
+        node = shutil.which('node')
+        if not node: self.skipTest('node not installed')
+        here = Path(__file__).parent
+        out = subprocess.run([node, str(here / 'test_busy.cjs')], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        policy = __import__('json').loads((here / 'style-policy.json').read_text())
+        digest = hashlib.sha256((here / 'busy.js').read_bytes()).hexdigest()
+        for name in ('busy.js', 'wizard-busy.js'):
+            self.assertEqual(policy['assets'][name], {'source': 'style/busy.js', 'sha256': digest})
+        css = (here / 'ui.css').read_text()
+        self.assertIn(':is(.wz-button, .wz-icon-button)[aria-busy="true"]::before', css)
+        self.assertRegex(css, r'\[aria-busy="true"\]::before \{[^}]*currentColor[^}]*animation: wz-busy-spin')
+
+    def test_busy_button_in_a_browser(self):
+        # wizard-ux#2879: the ring, label, no double tap and the error under the button, in real Chromium at 412 px.
+        import shutil
+        node = shutil.which('node')
+        if not node: self.skipTest('node not installed')
+        here = Path(__file__).parent
+        probe = subprocess.run([node, '-e', "require(process.argv[1])", str(here.parent / 'tools/acceptance/router/qa-playwright.cjs')],
+                               capture_output=True, text=True, timeout=60)
+        if probe.returncode: self.skipTest('playwright not installed')
+        out = subprocess.run([node, str(here / 'test_busy_browser.cjs')], capture_output=True, text=True, timeout=120)
+        if out.returncode and "Executable doesn't exist" in out.stdout + out.stderr: self.skipTest('no browser for playwright')
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
 if __name__ == '__main__': unittest.main()
