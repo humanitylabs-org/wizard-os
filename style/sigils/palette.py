@@ -59,6 +59,7 @@ REGISTRY = {
     'wizard':        ('chats',    296, None),
     'v-week':        ('week',     310, None),
     'social':        ('social',   322, None),
+    'wizard-social': ('social',   322, None),   # the installed id of Wizard Social (wizard-social#10); same mark as `social`
     'wizard-music':  ('music',    344, None),
     'notes':         ('notes',    356, None),
     # quiet: system, tools, legacy
