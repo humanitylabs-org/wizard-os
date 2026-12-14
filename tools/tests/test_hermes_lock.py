@@ -108,20 +108,29 @@ class HermesLockTests(unittest.TestCase):
 
     def test_releases_on_each_replaced_pin_stay_valid_only_as_a_pair(self):
         # wizard-app-manager#856: For everyone runs one replaced recipe (e8ae558f), For testers another (5876502e);
-        # wizard-app-manager#1235 put v0.23.3-wizard3 (63df40f0, For everyone's 0.3.727) in front of them.
+        # wizard-app-manager#1235 put v0.23.3-wizard3 (63df40f0, For everyone's 0.3.727) in front of them;
+        # wizard-app-store#107 put v0.23.6-wizard1 (e66a6afc, both channels) in front of those.
         rows = self.doc['previous']
         self.assertIsInstance(rows, list)
-        self.assertEqual(len(rows), 3)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[0]['agent_recipe']['commit'], 'e66a6afc5cda82770ba41ec44e1b695d2fc1bb84')
         lock.check_release(self.release(self.doc['hermes'], self.doc['agent_recipe']), self.doc)
         for prev in rows:
             lock.check_release(self.release(prev['hermes'], prev['agent_recipe']), self.doc)
-            # Never a mix: the replaced engine with the new recipe, or the other way round.
+            # Never a mix: the replaced engine with the new recipe, or the other way round. A row that only moved
+            # the recipe (same Hermes, wizard-app-store#107) has no mix on the engine side: that pair is the lock itself.
+            same_engine = all(prev['hermes'].get(k) == self.doc['hermes'].get(k) for k in ('tag', 'commit', 'image'))
             for pin, recipe in ((prev['hermes'], self.doc['agent_recipe']), (self.doc['hermes'], prev['agent_recipe'])):
+                if same_engine:
+                    break  # both pairs are the lock itself or this row
                 with self.assertRaisesRegex(ValueError, 'frozen'):
                     lock.check_release(self.release(pin, recipe), self.doc)
             # A replaced pin is a release pin only: a host update target still needs the locked one.
-            with self.assertRaisesRegex(ValueError, 'shared exact lock'):
-                lock.check_pin(prev['hermes'], self.doc)
+            if same_engine:
+                lock.check_pin(prev['hermes'], self.doc)  # the same engine: the host pin is the locked one
+            else:
+                with self.assertRaisesRegex(ValueError, 'shared exact lock'):
+                    lock.check_pin(prev['hermes'], self.doc)
             rel = self.release(prev['hermes'], prev['agent_recipe'])
             rel['default_apps']['agent']['commit'] = 'a' * 40
             with self.assertRaisesRegex(ValueError, 'frozen'):
