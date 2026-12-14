@@ -28,6 +28,7 @@ def post_switch(saved, body):
 GATE = 'cloud switches are off until the owner turns them on (DECISIONS #118)'
 SHAPE = 'cloud switches declare sends and to'
 MODELS = "model features are gated by a cloud switch or the owner's tap (DECISIONS #118)"
+HOSTS = 'calls to cloud AI hosts are declared and gated (DECISIONS #118)'
 
 
 class CloudSwitches(unittest.TestCase):
@@ -114,6 +115,49 @@ def adopted_state_file(sw):
 
     def test_no_models_no_rule(self):
         self.assertNotIn(MODELS, self.rules())
+
+    def hosts(self, cloud_hosts=None, files=None):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t)
+            d = {'wizard': 0.2, 'id': 'cloud-test', 'type': 'service',
+                 'switches': {'contract': 'wizard.app-switches/1', 'path': '/api/switches', 'cloud': CLOUD}}
+            if cloud_hosts is not None:
+                d['cloud_hosts'] = cloud_hosts
+            (p / 'wizard.md').write_text('---\n' + yaml.safe_dump(d) + '---\n')
+            for rel, text in (files or {}).items():
+                (p / rel).parent.mkdir(parents=True, exist_ok=True)
+                (p / rel).write_text(text)
+            return {name: (ok, detail) for name, ok, detail in checker.check(p)}
+
+    def test_direct_cloud_host_call_must_be_declared(self):
+        call = {'app/summary.py': 'import x\nURL = "https://inference.tinfoil.sh/v1/chat/completions"\n'}
+        r = self.hosts(files=call)
+        self.assertFalse(r[HOSTS][0])
+        self.assertIn('app/summary.py:2 calls inference.tinfoil.sh', r[HOSTS][1])
+        r = self.hosts({'inference.tinfoil.sh': {'sends': 'the unread messages of a chat', 'owner_asks': True}}, call)
+        self.assertTrue(r[HOSTS][0], r[HOSTS][1])
+        r = self.hosts({'inference.tinfoil.sh': {'sends': 'notification text', 'switch': 'readable-inbox'}}, call)
+        self.assertTrue(r[HOSTS][0], r[HOSTS][1])
+        js = {'web/app.mjs': "await fetch('https://api.openai.com/v1/responses', {method: 'POST'})\n"}
+        self.assertFalse(self.hosts(files=js)[HOSTS][0])
+
+    def test_no_cloud_host_no_rule(self):
+        r = self.hosts(files={'app/x.py': 'URL = "https://docs.tinfoil.sh/guides"  # api.openai.com.evil.example is not it\n',
+                              'tests/test_x.py': 'URL = "https://api.anthropic.com/v1/messages"\n'})
+        self.assertNotIn(HOSTS, r)
+
+    def test_cloud_host_declaration_needs_sends_and_one_gate(self):
+        call = {'app/x.py': 'URL = "https://api.anthropic.com/v1/messages"\n'}
+        for bad in [{}, [], {'api.anthropic.com': {'owner_asks': True}},
+                    {'api.anthropic.com': {'sends': 'x'}},
+                    {'api.anthropic.com': {'sends': 'x', 'owner_asks': True, 'owner_route': True}},
+                    {'api.anthropic.com': {'sends': 'x', 'switch': 'not-a-cloud-switch'}},
+                    {'api.anthropic.com': {'sends': 'x', 'owner_asks': 'yes'}},
+                    {'api.anthropic.com': {'sends': 'a\nb', 'owner_route': True}},
+                    {'api.anthropic.com': {'sends': 'x', 'owner_route': True, 'extra': 1}}]:
+            with self.subTest(bad=bad):
+                self.assertFalse(self.hosts(bad, call)[HOSTS][0])
+        self.assertTrue(self.hosts({'api.anthropic.com': {'sends': 'x', 'owner_route': True}}, call)[HOSTS][0])
 
 
 if __name__ == '__main__':
