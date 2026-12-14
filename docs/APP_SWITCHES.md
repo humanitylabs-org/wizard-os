@@ -77,6 +77,13 @@ the owner turned that feature on himself; never on by default, never waived (wiz
    tap each time (Ask AI on a passage), never in the background. `private_data: true` alone is not a gate: Tinfoil is
    a cloud too.
 
+**Core tweaks too.** A shell tweak (wizard-ux `web/tweaks/<author>/<id>/manifest.json`) or built-in feature
+(`web/core/core-features.json`) that sends personal data off the box carries the same `cloud: {sends, to}`; it is never
+in the catalog's `defaults` or `promotedDefaults` and never `default: true` (wizard-ux `tests/cloud-switches-off.test.mjs`).
+
+**Model routes too.** The Connection Router never routes a feature to a cloud model by itself: only the owner's pick or
+approval sets such a route, and a route it set silently before is dropped so the owner is asked.
+
 **Checked everywhere, no override.** The shared checker (wizard-os `tools/check_wizard_md.py`, App Manager `wam
 check`, App Index) fails an app whose cloud switch defaults on, whose code (outside tests) writes it on, or whose
 model feature has no gate (spec/WIZARD_MD.md rule 17), so such a release is never listed or installed. `wam doctor` and
