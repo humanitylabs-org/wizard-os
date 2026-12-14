@@ -2,6 +2,12 @@
 
 Newest first. **Locked** = the named owners agreed. **Approved by James, confirm** = James approved; Jan and/or Miguel still to confirm.
 
+## 14 Dec 2026 — James: personal data never goes to a cloud without the owner's own opt-in ([AGENTS.md](../AGENTS.md))
+
+| # | Decision | Status |
+|---|---|---|
+| 118 | **No personal data goes to any cloud service unless the owner turned that feature on himself; never on by default, never waived.** A feature that sends personal data (messages, mail, notes, files, photos, contacts, calendar, recordings, notification text, anything derived from them) to any model or host off the box, including the owner's own Claude or ChatGPT subscription and Tinfoil, ships behind a switch that is off by default and is turned on only by the owner's own flip or his yes to a prompt naming what goes where. An update, migration, state adoption, another person's Try it, an agent acting unasked or a show-and-tell yes never turns it on; show-and-tell only makes it available. Switching a feature's model route to a cloud provider counts as turning one on. Every such switch declares what it sends and where, and the shared checker and CI fail when one is on by default or written on by any path other than the owner. Applies to every repo and to #115/#117: an agent on a cloud subscription getting an app's personal data counts. | **Approved by James, 14 Dec 2026** ("There should never be a privacy breach without the user manually enabling it on any system feature on WizardOS. No personal data should ever go to any cloud unless the user has explicitly opted in"; "Tests should fail if any feature is on by default that sends personal data to a cloud service"; "Conveniences can exist if the user manually chooses to turn them on, but they should never be on by default"). Trigger: the Notifications update of 14 Dec 2026 turned its Readable inbox on by itself and sent Messenger previews to Claude. |
+
 ## 25 Nov 2026 — James: launch standard-first, private mode is an opt-in ([spec/AGENTS.md](../spec/AGENTS.md) section 11, [wizard-os#930](https://github.com/humanitylabs-org/wizard-os/issues/930))
 
 | # | Decision | Status |
