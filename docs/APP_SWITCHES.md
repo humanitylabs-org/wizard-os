@@ -51,6 +51,37 @@ the switch's real state (core or app).
 4. **Link** each switch to the issue(s) it delivers (`issues`), so the card finds it.
 5. Re-read switches when the page becomes visible: the owner may flip them from the Tracker.
 
+## Cloud switches: off until the owner turns them on (DECISIONS #118)
+A switch whose feature sends personal data off the box (to any model or host, including the owner's own Claude or
+ChatGPT subscription and Tinfoil) is a **cloud switch**. James, 14 Dec 2026: no personal data goes to any cloud unless
+the owner turned that feature on himself; never on by default, never waived (wizard-os#1617).
+
+1. **Declare** it in `wizard.md`, under `switches:`, with what it sends and where, one line each:
+   ```yaml
+   switches:
+     contract: wizard.app-switches/1
+     path: /api/switches
+     cloud:
+       readable-inbox:
+         sends: the text of every notification
+         to: the AI provider the Connection Router picks
+   ```
+2. **Off by default, on only by the owner's flip.** Its listing entry has `"default": false`, and no code but the
+   owner-only `POST` handler ever stores it on: not a default, an update, a migration, a state adoption, a shipped
+   `switches.json` or an agent.
+3. **Record the flip.** The listing carries `"cloud": {"sends": "…", "to": "…"}` and, while it is on,
+   `"owner_flip": {"by": "<owner login or owner-proof>", "at": <unix seconds>}`, written by that `POST` handler when the
+   owner turns it on.
+4. **Every model feature is gated.** Each `requires.models` feature ([CONNECTION_ROUTER.md](../spec/CONNECTION_ROUTER.md))
+   names its cloud switch (`switch: readable-inbox`) or says `owner_asks: true` when it runs only on the owner's own
+   tap each time (Ask AI on a passage), never in the background. `private_data: true` alone is not a gate: Tinfoil is
+   a cloud too.
+
+**Checked everywhere, no override.** The shared checker (wizard-os `tools/check_wizard_md.py`, App Manager `wam
+check`, App Index) fails an app whose cloud switch defaults on, whose code (outside tests) writes it on, or whose
+model feature has no gate (spec/WIZARD_MD.md rule 17), so such a release is never listed or installed. `wam doctor` and
+the nightly maintenance report any installed app whose cloud switch is on with no `owner_flip`, and switch it off.
+
 ## Try new features: the one place in an app's Settings
 Miguel, 14 Nov 2026 (wizard-os#627): a feature under test is shown **only** in one standard section at the very bottom
 of the app's Settings, with the same look and wording in every app, and **never** as ordinary Settings rows.
