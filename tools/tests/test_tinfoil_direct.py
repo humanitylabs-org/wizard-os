@@ -33,7 +33,7 @@ class TinfoilDirect(unittest.TestCase):
     def test_direct_inference_call_fails_with_file_and_line(self):
         ok, detail = self.rule({'app/translation.py': 'import json\n' + DIRECT})
         self.assertFalse(ok)
-        self.assertIn('app/translation.py:2 calls inference.tinfoil.sh directly', detail)
+        self.assertIn('app/translation.py:2 names inference.tinfoil.sh', detail)
 
     def test_any_tinfoil_host_and_js_and_shell_fail(self):
         for rel, text in [('server.mjs', "await fetch(`https://websearch.tinfoil.sh/search`)\n"),
@@ -42,11 +42,28 @@ class TinfoilDirect(unittest.TestCase):
             with self.subTest(rel=rel):
                 self.assertFalse(self.rule({rel: text})[0])
 
+    def test_a_bare_host_in_a_constant_template_or_env_default_fails(self):
+        # The tester's cases: the host written without a scheme and joined later.
+        for rel, text in [('server/alerts.mjs', "const HOSTS = new Set(['inference.tinfoil.sh'])\nfetch(`https://${host}/v1`)\n"),
+                          ('app/llm.py', "BASE = os.environ.get('LLM_HOST', 'inference.tinfoil.sh')\nurl = 'https://' + BASE + '/v1'\n"),
+                          ('app/notes.py', "# talks only to inference.tinfoil.sh\n")]:
+            with self.subTest(rel=rel):
+                ok, detail = self.rule({rel: text})
+                self.assertFalse(ok)
+                self.assertIn('names inference.tinfoil.sh', detail)
+
+    def test_tinfoil_proxy_upstream_and_egress_allowlist_are_not_calls(self):
+        self.assertTrue(self.rule({
+            'ops/runtime.py': 'cmd = ["tinfoil-proxy", "--host", "websearch.tinfoil.sh", "--repo", "tinfoilsh/confidential-websearch"]\n',
+            'ops/compose.yml': 'EGRESS_ALLOWLIST_HOSTS: ${EGRESS_ALLOWLIST_HOSTS:-api.openai.com inference.tinfoil.sh}\n',
+            'app/m.py': "if host.endswith('.tinfoil.sh'): pass\n",
+        })[0])
+
     def test_sdk_proxy_app_link_and_help_links_pass(self):
         self.assertTrue(self.rule({
             'app/private_model.py': 'from tinfoil import TinfoilAI\nclient = TinfoilAI(api_key=key)\n',
             'app/link.py': "TINFOIL_APP = 'http://wizard-tinfoil:18804'\n",
-            'runtipi/docker-compose.yml': 'image: ghcr.io/tinfoilsh/tinfoil-proxy@sha256:abc\ncommand: [--host, websearch.tinfoil.sh]\n',
+            'runtipi/docker-compose.yml': 'image: ghcr.io/tinfoilsh/tinfoil-proxy@sha256:abc\ncommand: [--host, websearch.tinfoil.sh, --allowed-host, app-tinfoil]\n',
             'app/help.py': "HINT = 'Make a key at https://dash.tinfoil.sh/?tab=api-keys, see https://docs.tinfoil.sh/sdk'\n",
         })[0])
 

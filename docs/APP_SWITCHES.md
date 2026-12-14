@@ -84,8 +84,8 @@ in the catalog's `defaults` or `promotedDefaults` and never `default: true` (wiz
 **Tinfoil only through an attesting client** (wizard-os#1623). Tinfoil counts as private (DECISIONS #118 as amended 14
 Dec 2026) only through a client that verifies its enclave before sending: the Tinfoil app (its box gateway or
 `/api/infer`), Tinfoil's own SDK, or the pinned `ghcr.io/tinfoilsh/tinfoil-proxy` sidecar. A plain HTTPS call to
-`inference.tinfoil.sh` checks nothing, so the checker fails any app source that names a Tinfoil URL
-(spec/WIZARD_MD.md rule 18), and the Agent Service counts only those clients as a private router.
+`inference.tinfoil.sh` checks nothing, so the checker fails any app source that names a Tinfoil host, as a URL or
+bare (spec/WIZARD_MD.md rule 18), and the Agent Service counts only those clients as a private router.
 
 **Model routes too.** The Connection Router never routes a feature to a cloud model by itself: only the owner's pick or
 approval sets such a route, and a route it set silently before is dropped so the owner is asked.
