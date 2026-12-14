@@ -77,6 +77,19 @@ the owner turned that feature on himself; never on by default, never waived (wiz
    tap each time (Ask AI on a passage), never in the background. `private_data: true` alone is not a gate: Tinfoil is
    a cloud too.
 
+5. **Direct calls are declared too.** An app that calls a model provider's API itself (not through a `requires.models`
+   feature) lists each host in `cloud_hosts`, with what it sends and one gate: `switch: <id in switches.cloud>`,
+   `owner_asks: true` (only on the owner's own tap each time), or `owner_route: true` (the app *is* the provider
+   connection, such as Claude or Tinfoil: data reaches it only through a Connection Router route the owner picked):
+   ```yaml
+   cloud_hosts:
+     inference.tinfoil.sh:
+       sends: the unread messages of the chat you ask about
+       owner_asks: true
+   ```
+   The checker knows the hosts of the model providers (`CLOUD_AI_HOSTS` in `tools/check_wizard_md.py`) and fails an
+   app whose source outside tests names one that `cloud_hosts` does not declare.
+
 **Core tweaks too.** A shell tweak (wizard-ux `web/tweaks/<author>/<id>/manifest.json`) or built-in feature
 (`web/core/core-features.json`) that sends personal data off the box carries the same `cloud: {sends, to}`; it is never
 in the catalog's `defaults` or `promotedDefaults` and never `default: true` (wizard-ux `tests/cloud-switches-off.test.mjs`).
@@ -85,8 +98,9 @@ in the catalog's `defaults` or `promotedDefaults` and never `default: true` (wiz
 approval sets such a route, and a route it set silently before is dropped so the owner is asked.
 
 **Checked everywhere, no override.** The shared checker (wizard-os `tools/check_wizard_md.py`, App Manager `wam
-check`, App Index) fails an app whose cloud switch defaults on, whose code (outside tests) writes it on, or whose
-model feature has no gate (spec/WIZARD_MD.md rule 17), so such a release is never listed or installed. `wam doctor` and
+check`, App Index) fails an app whose cloud switch defaults on, whose code (outside tests) writes it on, whose
+model feature has no gate, or whose code calls a model provider's host it does not declare in `cloud_hosts`
+(spec/WIZARD_MD.md rules 17 and 18), so such a release is never listed or installed. `wam doctor` and
 the nightly maintenance report any installed app whose cloud switch is on with no `owner_flip`, and switch it off.
 
 ## Try new features: the one place in an app's Settings
