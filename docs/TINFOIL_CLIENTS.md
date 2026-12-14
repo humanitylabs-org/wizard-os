@@ -38,6 +38,6 @@ core or app, goes through one of three shipped attesting clients, and a call tha
 
 ## Checked everywhere
 
-The shared checker ([WIZARD_MD.md](../spec/WIZARD_MD.md) rule 18; `wam check`; the App Index) fails an app whose source
+The shared checker ([WIZARD_MD.md](../spec/WIZARD_MD.md) rule 19; `wam check`; the App Index) fails an app whose source
 outside tests names a Tinfoil host, as a URL or a bare host. The Agent Service's `privateRouter()` counts only the
 Tinfoil app's `/api/infer` route and tinfoil-proxy sidecars as private.
