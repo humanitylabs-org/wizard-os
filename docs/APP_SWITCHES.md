@@ -1,9 +1,25 @@
 # Feature switches: one catalog for core and apps (`wizard.app-switches/1`)
 
 Miguel, 10 Nov 2026: the WizardOS Tracker's **Try it** toggle controls the feature switches of WizardOS core **and** of
-every installed app, current or future. Every switch is off by default (onboarding-only changes are the exception:
-see below) and is flipped with one click from the Human
-review card. Internal tool for now; security hardening comes later.
+every installed app, current or future. A change ships on for everyone with no switch unless it needs one
+(DECISIONS #119, below). A switch that is kept is off by default (onboarding-only changes are the exception: see
+below) and is flipped with one click from the Human review card. Internal tool for now; security hardening comes later.
+
+## When a switch is allowed (DECISIONS #119)
+UX improvements, fixes and anything a team member asked for ship on, with no switch. A switch is allowed only for one
+of three reasons, and every switch states its reason in a `reason` field:
+
+| `reason` | #119 | When |
+|---|---|---|
+| `experimental` | (a) | it is experimental and could break things for other owners |
+| `preference` | (b) | some owners would reasonably not want it, including anything that changes where chats or asks show up |
+| `personal-data` | (c) | it sends personal data off the box (a cloud switch, #118, below) |
+
+A switch with no reason is a bug. Shell tweaks carry it in their `manifest.json` (wizard-ux CI fails a manifest without
+one); app switches carry it in each listing entry (the `wam new` template refuses a switch without one, `wam check
+--installed` names installed ones that lack it). A switch that is kept is decided within 14 days: on for everyone
+(`switch-default`), kept as a setting, or removed. The builder hands back a core feature with `Switch: none` unless it
+names reason a, b or c.
 
 ## One catalog
 The box's App Manager serves one catalog: `GET /wizard-os-home/store-install/_feature-switches` (owner's browser, same
@@ -39,7 +55,8 @@ the switch's real state (core or app).
    Tracker and the agent see one state.
 3. **Serve** at that path:
    - `GET` → `{"contract": "wizard.app-switches/1", "switches": [{"id": "drafts-first", "name": "Drafts at top",
-     "description": "…", "on": false, "default": false, "issues": ["humanitylabs-org/wizard-messenger#133"]}]}`
+     "description": "…", "on": false, "default": false, "reason": "preference",
+     "issues": ["humanitylabs-org/wizard-messenger#133"]}]}`
    - `POST` with `Content-Type: application/json`, `X-Wizard-Switch: 1`, the box's own `Origin`, body
      `{"id": "…", "on": true|false}` → the same listing (200). Unknown id 404, not the owner 403, bad body 400.
      Errors are JSON `{"error": "…"}`.
@@ -49,7 +66,8 @@ the switch's real state (core or app).
      client-set, so any process on the box could send them; such an app never falls back to them, also when its key
      can't be read. An app without a key accepts the Tailscale Serve owner login, never a box-local host; it must
      declare `owner_proof` before it ships a switch that gates anything trust-related.
-4. **Link** each switch to the issue(s) it delivers (`issues`), so the card finds it.
+4. **Link** each switch to the issue(s) it delivers (`issues`), so the card finds it, and give its `reason`
+   (`experimental`, `preference` or `personal-data`, #119).
 5. Re-read switches when the page becomes visible: the owner may flip them from the Tracker.
 
 ## Onboarding-only changes: never behind a default-off switch (wizard-os#1656)

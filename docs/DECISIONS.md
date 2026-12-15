@@ -2,6 +2,12 @@
 
 Newest first. **Locked** = the named owners agreed. **Approved by James, confirm** = James approved; Jan and/or Miguel still to confirm.
 
+## 15 Dec 2026 — James: plain improvements ship on, with no switch ([AGENTS.md](../AGENTS.md), [wizard-os#1663](https://github.com/humanitylabs-org/wizard-os/issues/1663))
+
+| # | Decision | Status |
+|---|---|---|
+| 119 | **A change ships on for everyone, with no switch, unless it needs one.** A switch is allowed only when at least one holds: (a) it is experimental and could break things for other owners; (b) some owners would reasonably not want it, including anything that changes where chats or asks show up; (c) it sends personal data off the box (required by #118). UX improvements, fixes and anything a team member asked for ship on. Every switch states which reason applies; a switch with none is a bug. A switch that is kept is decided (on for everyone, kept as a setting, or removed) within 14 days. Quote: "Switches were supposed to be for experimental new features that might break things for other people or other people might not like, not for UX improvements." | **Approved by James, 15 Dec 2026** |
+
 ## 14 Dec 2026 — James: personal data never goes to a cloud without the owner's own opt-in ([AGENTS.md](../AGENTS.md))
 
 | # | Decision | Status |
