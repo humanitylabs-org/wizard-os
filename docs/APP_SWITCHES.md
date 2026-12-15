@@ -1,7 +1,8 @@
 # Feature switches: one catalog for core and apps (`wizard.app-switches/1`)
 
 Miguel, 10 Nov 2026: the WizardOS Tracker's **Try it** toggle controls the feature switches of WizardOS core **and** of
-every installed app, current or future. Every switch is off by default and is flipped with one click from the Human
+every installed app, current or future. Every switch is off by default (onboarding-only changes are the exception:
+see below) and is flipped with one click from the Human
 review card. Internal tool for now; security hardening comes later.
 
 ## One catalog
@@ -50,6 +51,40 @@ the switch's real state (core or app).
      declare `owner_proof` before it ships a switch that gates anything trust-related.
 4. **Link** each switch to the issue(s) it delivers (`issues`), so the card finds it.
 5. Re-read switches when the page becomes visible: the owner may flip them from the Tracker.
+
+## Onboarding-only changes: never behind a default-off switch (wizard-os#1656)
+A fresh install starts with every switch off, and onboarding (Mac setup, the Welcome, the first chat's setup, first-run
+tips) is over before the owner can open Try new features. A change that only shows during onboarding therefore can't be
+seen behind a default-off switch: James hit this on 15 Dec 2026 during a fresh Mac setup, when the Importer's one-pass
+export flow (wizard-importer#28, built and tested on 10 Dec) never showed up. Such a change ships one of two ways:
+
+1. **Default-on.** It is on for every new setup with no switch, the tester tries it on a fresh install (try-wizard's
+   Fresh Mac check, a fresh Welcome), and the hand-back says `Switch: none (onboarding-only: on for every new setup,
+   wizard-os#1656)`. The builder tick closes a feature handed back with `Switch: none` instead of labelling it
+   show-and-tell, so it never waits on a fresh install; a revert is the way back.
+2. **A tester path that reaches a fresh install**, for example the Mac tester build carrying the owner's switch choices
+   into setup. Only then does it ship off by default and go to show-and-tell, and the pitch says how the decider sees it.
+
+Never a default-off switch with show-and-tell waiting on a fresh install. A change that also shows after setup (the
+Importer app itself, a Settings page) keeps its switch for that part; only its onboarding part follows this rule. The
+cloud rule below still wins: an onboarding step that sends personal data off the box is never on by default; it asks
+the owner inside the step (his yes to a prompt naming what is sent and to whom counts).
+
+### Listed for graduation (open onboarding-only switches, 15 Dec 2026)
+Each is off by default today, so no fresh install shows it. Graduate it (`switch-default`: remove the switch, keep the
+on path) or drop it at its show-and-tell item.
+
+| Switch | Shows in | Item(s) |
+|---|---|---|
+| `wizard/onboarding-feedback` | first chat's setup: a fourth step, Help shape Wizard | wizard-ux#2920 |
+| `wizard/first-time-tips` | right after the chat onboarding: three one-time tips | wizard-ux#2893 |
+| `wizard/private-first-setup` | Welcome's Connect your AI leads with Tinfoil | wizard-ux#1549, wizard-os#676, wizard-agent-service#545 |
+| `importer:export-pass` (setup part) | Mac setup's "Bring what your old AI knows" step, via the Importer | wizard-importer#28 |
+| `importer:short-preview` (setup part) | the same step, via the Importer | wizard-importer#23 |
+
+No longer a switch, nothing left to graduate: `wizard/bring-old-ai-onboarding`. Mac setup's step ships without one, and
+the shell's Welcome step was replaced by the Importer as the first step of the first chat's setup (wizard-ux PR #2656);
+its items try-wizard#316, try-wizard#373 and wizard-ux#2510 still wait at show-and-tell.
 
 ## Cloud switches: off until the owner turns them on (DECISIONS #118)
 A switch whose feature sends personal data off the box (to any model or host, including the owner's own Claude or
