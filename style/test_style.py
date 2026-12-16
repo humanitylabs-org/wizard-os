@@ -218,6 +218,18 @@ class StyleCheck(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
+    def test_action_pair_second_choice_is_quiet(self):
+        # wizard-ux#3012: Discard beside a filled Save is quiet text; a lone .secondary stays boxed; the shell subset carries it.
+        import re
+        here = Path(__file__).parent
+        css = (here / 'ui.css').read_text()
+        pair = re.search(r'(?m)^\.wz-actions:has\(> \.wz-button:not\(\.secondary, \.quiet\)\) > \.wz-button:is\(\.secondary, \.quiet\) \{([^}]*)\}', css)
+        self.assertIsNotNone(pair)
+        self.assertIn('background: none', pair[1]); self.assertIn('border-color: transparent', pair[1]); self.assertIn('color: var(--ink-2)', pair[1])
+        self.assertNotIn('min-height', pair[1])
+        self.assertRegex(css, r'(?m)^\.wz-button\.secondary, \.wz-button\.quiet \{[^}]*border: 1px solid')
+        self.assertIn('.wz-actions:has(> .wz-button:not(.secondary, .quiet)) > .wz-button:is(.secondary, .quiet) { background: none;', (here / 'controls.css').read_text())
+
     def test_busy_button(self):
         # wizard-ux#2879: one busy state for a button that starts work (at once, no double tap, error comes back).
         import shutil
