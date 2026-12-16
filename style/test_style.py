@@ -218,6 +218,18 @@ class StyleCheck(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
+    def test_confirm_pair_dismiss_variant(self):
+        # wizard-ux#3012: the backing-out answer of a confirm pair is explicit .dismiss: no fill, readable ink, focus ring.
+        import re
+        here = Path(__file__).parent
+        css = (here / 'ui.css').read_text()
+        rule = re.search(r'(?m)^\.wz-button\.dismiss \{([^}]*)\}', css)[1]
+        self.assertIn('background: none', rule); self.assertIn('color: var(--ink-2)', rule)
+        self.assertRegex(css, r'(?m)^\.wz-button\.dismiss:focus-visible \{[^}]*outline: 2px solid')
+        self.assertNotIn(':has(', css, 'roles are marked in markup, never inferred')
+        self.assertRegex(css, r'(?m)^\.wz-button\.secondary, \.wz-button\.quiet \{[^}]*border: 1px solid')
+        self.assertIn('.wz-button.dismiss { background: none;', (here / 'controls.css').read_text())
+
     def test_busy_button(self):
         # wizard-ux#2879: one busy state for a button that starts work (at once, no double tap, error comes back).
         import shutil
