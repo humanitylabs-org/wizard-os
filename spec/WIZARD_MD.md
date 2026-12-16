@@ -67,6 +67,9 @@ privacy: private            # optional: keep the app off standard agents until t
                             # owner ticks one (spec/AGENTS.md section 5)
 permissions: [geolocation]  # optional: browser permissions the app may ask the
                             # owner for (only geolocation today; absent = none)
+opens_links:                # optional: other sites' links this app opens itself
+  - match: "https://x.com/*/status/*"   # (see "Links the app opens")
+    open: "/?post={url}"
 
 provides: [video-editing, short-form-video]   # capability slots (optional, recommended)
 recommends:                 # optional for non-AI apps; declared AI model is binding
@@ -185,6 +188,24 @@ Declaring it never grants anything by itself. The shell lets a declaring app's f
 
 The App Manager validates the list and copies it to `apps.json`; the Agent Service passes it on in `/wizard/v1/apps`. Older shells ignore it.
 
+
+## Links the app opens
+
+Optional `opens_links:` lists the links to other sites that the app shows better inside Wizard itself, for example Wizard Social opening an X post (humanitylabs-org/wizard-ux#3037). When the owner taps a matching link anywhere in Wizard (a chat reply, Messenger, Mail, Notes, an app's page), the shell opens the app's own page for it beside the chat, with a way to open the original site, instead of sending the owner to that site.
+
+```yaml
+opens_links:
+  - match: "https://x.com/*/status/*"
+    open: "/?post={url}"
+  - match: "https://twitter.com/*/status/*"
+    open: "/?post={url}"
+```
+
+- `match` is a link pattern: `https://` or `http://`, one exact host name (no `*` in the host; `x.com` does not cover `www.x.com`, declare each), then a path where each `*` stands for exactly one path segment (never a `/`). The link's query and `#hash` are ignored, and a trailing `/` on the link is too. An `https://` pattern also matches the same link written with `http://`. At most 200 characters.
+- `open` is an address inside the app's own view, starting with `/` (resolved against the app's view, never another app or site; no `..`, no `//`). `{url}` in it is replaced by the tapped link, URL-encoded. At most 200 characters.
+- At most 16 entries. Malformed entries (a missing or wrong-shaped `match` or `open`) are dropped and the rest kept; the app itself is never refused for them.
+
+The shell only uses a declaration from the box's own app list, only for an installed app that is running and whose page answers, and only while the owner's switch allows it (wizard-ux `wizard/app-links`, off by default). With no matching app, a stopped app or a page that fails, the link opens exactly as it would without the declaration. When two apps match, the longer (more specific) pattern wins, then the first app in the list. The App Manager copies the cleaned list to `apps.json`; the Agent Service passes it on in `/wizard/v1/apps`. Older shells ignore it.
 
 ## Home-screen pins
 
