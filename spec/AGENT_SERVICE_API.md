@@ -62,6 +62,8 @@ POST            /wizard/v1/setup/phone/start                       stable       
 POST            /wizard/v1/setup/phone/reset                       stable       -   -
 GET             /wizard/v1/apps                                   stable       ux  -
 GET,HEAD        /wizard/v1/chats-views/{id}/{hash}.js               stable       -   -
+GET             /wizard/v1/looks                                  stable       ux  -
+GET,HEAD        /wizard/v1/looks/{id}/{file}                      stable       -   -
 POST            /wizard/v1/route                                  stable       ux  -
 GET,PUT,PATCH   /wizard/v1/ui-preferences                         stable       ux  -
 POST            /wizard/v1/ui-preferences/seed                    stable       ux  -
@@ -190,6 +192,16 @@ checks confinement, byte limit, recorded size/hash and banned-API lint. `200` se
 JavaScript with `nosniff`, `no-store` and `X-Wizard-Sha256`; `403` is the existing
 owner access gate, `404` means uninstalled/unadmitted/unknown URL, `409` means package
 integrity failed, and other methods return `405`. No API proxy or redirect.
+
+### `GET /wizard/v1/looks`, `GET|HEAD /wizard/v1/looks/:id/:file`
+
+Looks (wizard-ux#3044, the shell's `wizard/looks` switch): the owner's and his agent's whole-window Looks, one folder each
+in Files `Look/looks/<id>/`. Owner only. The list answers `{ api: "wizard.look/1", looks: [{ ...look.json fields, entry,
+hash }] }`, A to Z, leaving out folders that are not a valid `wizard.look/1` Look; `hash` is one SHA-256 over every
+file in the folder (the shell asks the owner to Turn on again whenever it changes). It also keeps `Look/LOOKS.md`, the
+agent's guide (generated in wizard-ux `docs/LOOKS.md`), current. Each file (`:file` may hold `/`, plain names only) is
+served read-only with `Content-Security-Policy: default-src 'self' data: blob:; connect-src 'none'; frame-src 'none';
+object-src 'none'; base-uri 'none'; form-action 'none'`, `nosniff` and its MIME type; writes answer 405.
 
 ### `POST /wizard/v1/route`
 Sorts one orb utterance into a phone command, an agent request or a view action, using the configured fast model (not the agent). Body ≤ 8 KB: `{"text":"…","force":"command"|"","view":{"name":"…","kind":"…"},"apps":["Notes"]}`. `200 {"cmd":{"route":"agent","summary":"water the plants"},"ms":12,"model":"<router model>"}`; `cmd.route` is always `command`, `agent` or `view`. Errors: `404 router_not_configured`, `400 invalid_request` (bad JSON or empty text), `502 router_unavailable`.
