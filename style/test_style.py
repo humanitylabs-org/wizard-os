@@ -218,17 +218,17 @@ class StyleCheck(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
-    def test_action_pair_second_choice_is_quiet(self):
-        # wizard-ux#3012: Discard beside a filled Save is quiet text; a lone .secondary stays boxed; the shell subset carries it.
+    def test_confirm_pair_dismiss_variant(self):
+        # wizard-ux#3012: the backing-out answer of a confirm pair is explicit .dismiss: no fill, readable ink, focus ring.
         import re
         here = Path(__file__).parent
         css = (here / 'ui.css').read_text()
-        pair = re.search(r'(?m)^\.wz-actions:has\(> \.wz-button:not\(\.secondary, \.quiet\)\) > \.wz-button:is\(\.secondary, \.quiet\) \{([^}]*)\}', css)
-        self.assertIsNotNone(pair)
-        self.assertIn('background: none', pair[1]); self.assertIn('border-color: transparent', pair[1]); self.assertIn('color: var(--ink-2)', pair[1])
-        self.assertNotIn('min-height', pair[1])
+        rule = re.search(r'(?m)^\.wz-button\.dismiss \{([^}]*)\}', css)[1]
+        self.assertIn('background: none', rule); self.assertIn('color: var(--ink-2)', rule)
+        self.assertRegex(css, r'(?m)^\.wz-button\.dismiss:focus-visible \{[^}]*outline: 2px solid')
+        self.assertNotIn(':has(', css, 'roles are marked in markup, never inferred')
         self.assertRegex(css, r'(?m)^\.wz-button\.secondary, \.wz-button\.quiet \{[^}]*border: 1px solid')
-        self.assertIn('.wz-actions:has(> .wz-button:not(.secondary, .quiet)) > .wz-button:is(.secondary, .quiet) { background: none;', (here / 'controls.css').read_text())
+        self.assertIn('.wz-button.dismiss { background: none;', (here / 'controls.css').read_text())
 
     def test_busy_button(self):
         # wizard-ux#2879: one busy state for a button that starts work (at once, no double tap, error comes back).
