@@ -1103,9 +1103,13 @@ SOAK_BY_CUT = os.environ.get("WIZARD_TRAIN_SOAK_BY_CUT", "1") != "0"
 # too, and we separate them again once we launch"). While True, every For testers release is promoted to For everyone
 # right after its cut (release-cut.yml's `everyone` job, and any promote-soaked run): no soak, recorded as a
 # fast-track. The installed upgrade test, an open release-blocker issue and the checked mirror still stop it.
-# Off since 9 Dec 2026 (Miguel's green light): For everyone moves only on Miguel's say, with a matching Mac disk;
-# release-promote.yml stays disabled and is run by hand. WIZARD_TRAIN_TESTERS_ARE_EVERYONE=1 turns the old rule back on.
-TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "0") == "1"
+# Off 9-17 Dec 2026, back ON since 17 Dec 2026 (Miguel: "For everyone doesn't exist until launch; it gets birthed
+# at launch"): until launch every fresh install, Linux or Mac, gets the newest For testers release. While on, the Mac
+# disk gate is skipped: until onboarding is signed off the Mac installer uses the tester disk and For testers channel
+# (aiwizards.com/mac, Miguel 15 Dec 2026), so a disk per cut would only stall For everyone behind ~1h builds.
+# AT LAUNCH: set the default below to "0" (or WIZARD_TRAIN_TESTERS_ARE_EVERYONE=0): For everyone stays on the launch
+# release and the 72h train (release-promote.yml) keeps it three days behind For testers from then on.
+TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "1") != "0"
 EVERYONE_REASON = ("Testers are everyone for now (Miguel, 8 Dec 2026: For testers builds go to For everyone too until "
                    "launch; release_train.TESTERS_ARE_EVERYONE)")
 
@@ -1224,9 +1228,7 @@ def soak_gate(stable: str, latest: str, wos: Path) -> tuple[bool, str, float | N
         if blockers:
             return False, (f"HELD: {len(blockers)} open {BLOCKER_LABEL} issue(s): " + "; ".join(blockers)
                            + f". Stable stays {stable}."), None, [], latest
-        disk = mac_disk_gate(latest, stable)
-        if disk:
-            return False, disk, None, [], latest
+        # No Mac disk gate here: the pre-launch Mac installer uses the tester disk (see THE SWITCH).
         return True, "", None, [], latest
     need, hf = hotfix_soak(wos, stable, latest)
     hours = soaked_for(latest, wos)
