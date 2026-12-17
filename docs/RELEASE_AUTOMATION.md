@@ -13,13 +13,23 @@ owner step below is done.
 
 - Updates are always automatic on both channels (wizard-app-manager#465; the nightly
   `wam updates --apply-if-auto` follows the box's channel since #464, Refs #458).
-- New work ships behind off-by-default feature switches. Testers turn them on in Settings › Appearance › Try new
-  features or with the WizardOS Tracker app's Try it (same state; wizard-app-manager#466 owner-only same-origin
+- New work ships on for everyone, with no switch, unless it needs one (DECISIONS #119: (a) `experimental`, (b)
+  `preference`, (c) `personal-data`). A switch that is kept ships off by default. Testers turn it on in Settings ›
+  Appearance › Try new features or with the WizardOS Tracker app's Try it (same state; wizard-app-manager#466 owner-only same-origin
   route); on For everyone they stay off and can't be flipped (wizard-ux#1144 + #466).
 - To stop a release reaching everyone: open (or label) any org issue `release-blocker`. The promoter holds until
   every such issue is closed, and says so in its report.
 
 ## Automation
+
+> **Testers are everyone, for now (Miguel, 8 Dec 2026):** "For testers builds go to For everyone too, and we separate
+> them again once we launch." One switch: `TESTERS_ARE_EVERYONE` in `tools/release_train.py` (on; the env
+> `WIZARD_TRAIN_TESTERS_ARE_EVERYONE=0` turns it off for one run). While on, `release-cut.yml`'s `everyone` job runs
+> `promote-soaked` right after each cut in the same run: no soak, the installed upgrade test from the current stable,
+> no open `release-blocker`, `promote_stable.py promote --fast-track` with the recorded reason, the checked mirror.
+> `release-promote.yml` keeps its schedule and catches a promotion that stopped half way. At launch, set the switch to
+> `False`: everything below applies again unchanged. (The Try Wizard Mac app and the Android app have one release
+> line; only WizardOS keeps the two channels.)
 
 1. **Cut** — `.github/workflows/release-cut.yml` → `tools/release_train.py cut`.
    Triggers: `repository_dispatch: component-published` sent by each component's `release-train-notify.yml`

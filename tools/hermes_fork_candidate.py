@@ -3,7 +3,7 @@
 
     python3 tools/hermes_fork_candidate.py --fork-commit <40-hex> --digest sha256:<64-hex> \\
         --ci-run https://github.com/<fork>/actions/runs/<id> --test-record <forum run link or docs/acceptance/...> \\
-        [--base releases/<version>.json] [--base-tag v0.23.3] [--fork-repo humanitylabs-org/hermes-agent] \\
+        [--base releases/<version>.json] [--base-tag v0.23.6] [--fork-repo humanitylabs-org/hermes-agent] \\
         [--agent-repo owner/name --agent-commit <40-hex> --agent-index-version <v>]
 
 The candidate copies the base snapshot (default: what releases/latest names), swaps its `hermes` block for the
@@ -24,7 +24,14 @@ import check_release
 ROOT = Path(__file__).resolve().parents[1]
 RELEASES = ROOT / "releases"
 FORK_REPO = "humanitylabs-org/hermes-agent"   # James, 30 Nov 2026 (wizard-os#726)
-BASE_TAG = "v0.23.3"   # the upstream release the current Hermes lock pins
+
+
+def lock_tag() -> str:
+    """The upstream release the shared Hermes lock pins today: the default tag a fork build is for."""
+    try:
+        return json.loads((RELEASES / "hermes-lock.json").read_text())["hermes"]["tag"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return "v0.23.6"
 
 
 def upstream_commit(tag: str) -> str:
@@ -69,7 +76,7 @@ def build(base: dict, a: argparse.Namespace) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", help="base snapshot (default: the release releases/latest names)")
-    ap.add_argument("--base-tag", default=BASE_TAG, help="upstream tag the image is built from")
+    ap.add_argument("--base-tag", default=None, help="upstream tag the image is built from (default: the Hermes lock's tag)")
     ap.add_argument("--base-commit", help="its commit (default: resolved upstream with gh)")
     ap.add_argument("--fork-repo", default=FORK_REPO)
     ap.add_argument("--fork-branch", default="main")
@@ -84,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", default=str(RELEASES / "candidates"))
     ap.add_argument("--print", action="store_true", help="print instead of writing")
     a = ap.parse_args(argv)
+    a.base_tag = a.base_tag or lock_tag()
     base_path = Path(a.base) if a.base else RELEASES / f"{(RELEASES / 'latest').read_text().strip()}.json"
     rel = build(json.loads(base_path.read_text()), a)
     out = Path(a.out_dir) / f"{rel['version']}.json"

@@ -114,6 +114,10 @@ html.wz-hosted #wiz-staging-tag { display: none !important; }
 .wz-button { display: inline-flex; align-items: center; justify-content: center; border: 0; font: inherit; text-decoration: none; cursor: pointer; box-sizing: border-box; min-height: 44px; padding: 8px 16px; border-radius: var(--r-tile); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .wz-button.secondary, .wz-button.quiet { background: var(--fill); color: var(--ink); border: 1px solid var(--line-2); }
 .wz-button:disabled { opacity: .45; cursor: default; }
+/* Confirm pairs (wizard-ux#3012): mark the answer that cancels, discards or backs out .dismiss; it stays readable text with a full target beside the one filled action. */
+.wz-button.dismiss { background: none; color: var(--ink-2); border: 1px solid transparent; }
+.wz-button.dismiss:is(:hover, :active) { background: var(--fill); color: var(--ink); }
+.wz-button.dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* ---------- layout helpers (rules 1, 2, 5) ---------- */
 .wz-grid { display: grid; gap: var(--wz-space-3); grid-template-columns: 1fr; }
 @container wz-app (min-width: 600px) { .wz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -164,6 +168,14 @@ html[data-color-scheme="light"] .wz-pill.warn { color: var(--wz-warning-light, v
 .wz-icon-button.ghost { background: none; }
 .wz-icon-button.caption { display: inline-flex; flex-direction: column; justify-content: center; gap: var(--wz-space-1); white-space: nowrap; font-size: var(--wz-text-sm); }
 .wz-icon-button.caption :is(span, small) { font-size: var(--wz-text-sm); white-space: nowrap; }
+
+/* Busy (style/busy.js, wizard-ux#2879): a button that started work keeps its colours, spins a ring in its own text colour and takes no taps. */
+:is(.wz-button, .wz-icon-button)[aria-busy="true"] { gap: var(--wz-space-2); cursor: progress; pointer-events: none; }
+:is(.wz-button, .wz-icon-button)[aria-busy="true"]:disabled { opacity: .8; }
+:is(.wz-button, .wz-icon-button)[aria-busy="true"]::before { content: ""; flex: none; width: 1em; height: 1em; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: wz-busy-spin .8s linear infinite; }
+[aria-busy="true"]:is(.wz-icon-button) > svg { display: none; }
+.wz-busy-error { flex-basis: 100%; margin: var(--wz-space-1) 0 0; font-size: var(--wz-text-sm); color: var(--danger); }
+@keyframes wz-busy-spin { to { transform: rotate(360deg); } }
 
 /* Native hidden state must beat authored display rules on shared controls. */
 .wz-button[hidden], .wz-row[hidden], .wz-icon-button[hidden], .wz-input[hidden] { display: none !important; }

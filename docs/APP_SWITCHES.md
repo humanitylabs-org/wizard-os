@@ -1,8 +1,25 @@
 # Feature switches: one catalog for core and apps (`wizard.app-switches/1`)
 
 Miguel, 10 Nov 2026: the WizardOS Tracker's **Try it** toggle controls the feature switches of WizardOS core **and** of
-every installed app, current or future. Every switch is off by default and is flipped with one click from the Human
-review card. Internal tool for now; security hardening comes later.
+every installed app, current or future. A change ships on for everyone with no switch unless it needs one
+(DECISIONS #119, below). A switch that is kept is off by default (onboarding-only changes are the exception: see
+below) and is flipped with one click from the Human review card. Internal tool for now; security hardening comes later.
+
+## When a switch is allowed (DECISIONS #119)
+UX improvements, fixes and anything a team member asked for ship on, with no switch. A switch is allowed only for one
+of three reasons, and every switch states its reason in a `reason` field:
+
+| `reason` | #119 | When |
+|---|---|---|
+| `experimental` | (a) | it is experimental and could break things for other owners |
+| `preference` | (b) | some owners would reasonably not want it, including anything that changes where chats or asks show up |
+| `personal-data` | (c) | it sends personal data off the box (a cloud switch, #118, below) |
+
+A switch with no reason is a bug. Shell tweaks carry it in their `manifest.json` (wizard-ux CI fails a manifest without
+one); app switches carry it in each listing entry (the `wam new` template refuses a switch without one, `wam check
+--installed` names installed ones that lack it). A switch that is kept is decided within 14 days: on for everyone
+(`switch-default`), kept as a setting, or removed. The builder hands back a core feature with `Switch: none` unless it
+names reason a, b or c.
 
 ## One catalog
 The box's App Manager serves one catalog: `GET /wizard-os-home/store-install/_feature-switches` (owner's browser, same
@@ -38,7 +55,8 @@ the switch's real state (core or app).
    Tracker and the agent see one state.
 3. **Serve** at that path:
    - `GET` → `{"contract": "wizard.app-switches/1", "switches": [{"id": "drafts-first", "name": "Drafts at top",
-     "description": "…", "on": false, "default": false, "issues": ["humanitylabs-org/wizard-messenger#133"]}]}`
+     "description": "…", "on": false, "default": false, "reason": "preference",
+     "issues": ["humanitylabs-org/wizard-messenger#133"]}]}`
    - `POST` with `Content-Type: application/json`, `X-Wizard-Switch: 1`, the box's own `Origin`, body
      `{"id": "…", "on": true|false}` → the same listing (200). Unknown id 404, not the owner 403, bad body 400.
      Errors are JSON `{"error": "…"}`.
@@ -48,8 +66,102 @@ the switch's real state (core or app).
      client-set, so any process on the box could send them; such an app never falls back to them, also when its key
      can't be read. An app without a key accepts the Tailscale Serve owner login, never a box-local host; it must
      declare `owner_proof` before it ships a switch that gates anything trust-related.
-4. **Link** each switch to the issue(s) it delivers (`issues`), so the card finds it.
+4. **Link** each switch to the issue(s) it delivers (`issues`), so the card finds it, and give its `reason`
+   (`experimental`, `preference` or `personal-data`, #119).
 5. Re-read switches when the page becomes visible: the owner may flip them from the Tracker.
+
+## Onboarding-only changes: never behind a default-off switch (wizard-os#1656)
+A fresh install starts with every switch off, and onboarding (Mac setup, the Welcome, the first chat's setup, first-run
+tips) is over before the owner can open Try new features. A change that only shows during onboarding therefore can't be
+seen behind a default-off switch: James hit this on 15 Dec 2026 during a fresh Mac setup, when the Importer's one-pass
+export flow (wizard-importer#28, built and tested on 10 Dec) never showed up. Such a change ships one of two ways:
+
+1. **Default-on.** It is on for every new setup with no switch, the tester tries it on a fresh install (try-wizard's
+   Fresh Mac check, a fresh Welcome), and the hand-back says `Switch: none (onboarding-only: on for every new setup,
+   wizard-os#1656)`. The builder tick closes a feature handed back with `Switch: none` instead of labelling it
+   show-and-tell, so it never waits on a fresh install; a revert is the way back.
+2. **A tester path that reaches a fresh install**, for example the Mac tester build carrying the owner's switch choices
+   into setup. Only then does it ship off by default and go to show-and-tell, and the pitch says how the decider sees it.
+
+Never a default-off switch with show-and-tell waiting on a fresh install. A change that also shows after setup (the
+Importer app itself, a Settings page) keeps its switch for that part; only its onboarding part follows this rule. The
+cloud rule below still wins: an onboarding step that sends personal data off the box is never on by default; it asks
+the owner inside the step (his yes to a prompt naming what is sent and to whom counts).
+
+### Listed for graduation (open onboarding-only switches, 15 Dec 2026)
+Each is off by default today, so no fresh install shows it. Graduate it (`switch-default`: remove the switch, keep the
+on path) or drop it at its show-and-tell item.
+
+| Switch | Shows in | Item(s) |
+|---|---|---|
+| `wizard/onboarding-feedback` | first chat's setup: a fourth step, Help shape Wizard | wizard-ux#2920 |
+| `wizard/first-time-tips` | right after the chat onboarding: three one-time tips | wizard-ux#2893 |
+| `wizard/private-first-setup` | Welcome's Connect your AI leads with Tinfoil | wizard-ux#1549, wizard-os#676, wizard-agent-service#545 |
+| `importer:export-pass` (setup part) | Mac setup's "Bring what your old AI knows" step, via the Importer | wizard-importer#28 |
+| `importer:short-preview` (setup part) | the same step, via the Importer | wizard-importer#23 |
+
+No longer a switch, nothing left to graduate: `wizard/bring-old-ai-onboarding`. Mac setup's step ships without one, and
+the shell's Welcome step was replaced by the Importer as the first step of the first chat's setup (wizard-ux PR #2656);
+its items try-wizard#316, try-wizard#373 and wizard-ux#2510 still wait at show-and-tell.
+
+## Cloud switches: off until the owner turns them on (DECISIONS #118)
+A switch whose feature sends personal data off the box (to any model or host, including the owner's own Claude or
+ChatGPT subscription and Tinfoil) is a **cloud switch**. James, 14 Dec 2026: no personal data goes to any cloud unless
+the owner turned that feature on himself; never on by default, never waived (wizard-os#1617).
+
+1. **Declare** it in `wizard.md`, under `switches:`, with what it sends and where, one line each:
+   ```yaml
+   switches:
+     contract: wizard.app-switches/1
+     path: /api/switches
+     cloud:
+       readable-inbox:
+         sends: the text of every notification
+         to: the AI provider the Connection Router picks
+   ```
+2. **Off by default, on only by the owner's flip.** Its listing entry has `"default": false`, and no code but the
+   owner-only `POST` handler ever stores it on: not a default, an update, a migration, a state adoption, a shipped
+   `switches.json` or an agent.
+3. **Record the flip.** The listing carries `"cloud": {"sends": "…", "to": "…"}` and, while it is on,
+   `"owner_flip": {"by": "<owner login or owner-proof>", "at": <unix seconds>}`, written by that `POST` handler when the
+   owner turns it on.
+4. **Every model feature is gated.** Each `requires.models` feature ([CONNECTION_ROUTER.md](../spec/CONNECTION_ROUTER.md))
+   names its cloud switch (`switch: readable-inbox`) or says `owner_asks: true` when it runs only on the owner's own
+   tap each time (Ask AI on a passage), never in the background. `private_data: true` alone is not a gate: Tinfoil is
+   a cloud too.
+
+5. **Direct calls are declared too.** An app that calls a model provider's API itself (not through a `requires.models`
+   feature) lists each host in `cloud_hosts`, with what it sends and one gate: `switch: <id in switches.cloud>`,
+   `owner_asks: true` (only on the owner's own tap each time), or `owner_route: true` (the app *is* the provider
+   connection, such as Claude or Tinfoil: data reaches it only through a Connection Router route the owner picked):
+   ```yaml
+   cloud_hosts:
+     inference.tinfoil.sh:
+       sends: the unread messages of the chat you ask about
+       owner_asks: true
+   ```
+   The checker knows the hosts of the model providers (`CLOUD_AI_HOSTS` in `tools/check_wizard_md.py`) and fails an
+   app whose source outside tests names one that `cloud_hosts` does not declare.
+
+**Core tweaks too.** A shell tweak (wizard-ux `web/tweaks/<author>/<id>/manifest.json`) or built-in feature
+(`web/core/core-features.json`) that sends personal data off the box carries the same `cloud: {sends, to}`; it is never
+in the catalog's `defaults` or `promotedDefaults` and never `default: true` (wizard-ux `tests/cloud-switches-off.test.mjs`).
+
+**Tinfoil only through an attesting client** (wizard-os#1623). Tinfoil counts as private (DECISIONS #118 as amended 14
+Dec 2026) only through a client that verifies its enclave before sending: the Tinfoil app (its box gateway or
+`/api/infer`), Tinfoil's own SDK, or the pinned `ghcr.io/tinfoilsh/tinfoil-proxy` sidecar. A plain HTTPS call to
+`inference.tinfoil.sh` checks nothing, so the checker fails any app source that names a Tinfoil host, as a URL or
+bare (spec/WIZARD_MD.md rule 19), and the Agent Service counts only those clients as a private router. Every call and its
+client: [TINFOIL_CLIENTS.md](TINFOIL_CLIENTS.md).
+
+**Model routes too.** The Connection Router never routes a feature to a cloud model by itself: only the owner's pick or
+approval sets such a route, and a route it set silently before is dropped so the owner is asked.
+
+**Checked everywhere, no override.** The shared checker (wizard-os `tools/check_wizard_md.py`, App Manager `wam
+check`, App Index) fails an app whose cloud switch defaults on, whose code (outside tests) writes it on, whose
+model feature has no gate, or whose code calls a model provider's host it does not declare in `cloud_hosts`
+(spec/WIZARD_MD.md rules 17 and 18), so such a release is never listed or installed. `wam doctor` and
+the nightly maintenance report any installed app whose cloud switch is on with no `owner_flip`, and switch it off.
 
 ## Try new features: the one place in an app's Settings
 Miguel, 14 Nov 2026 (wizard-os#627): a feature under test is shown **only** in one standard section at the very bottom

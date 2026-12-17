@@ -32,6 +32,7 @@ Every app is its own repo, including the ones Humanity Labs makes: there are no 
 wizard: 0.2                 # spec version (0.1 still accepted)
 id: defleur-video           # lowercase a-z0-9-, unique in a catalog
 name: DeFleur Video
+short_name: DeFleur              # optional; the name where space is tight (bottom bar tabs), at most 20 characters
 type: service               # agent | service | view | external (how it runs)
 category: app               # agent | interface | app | system (store shelf; optional)
 version: 0.6.5
@@ -66,6 +67,9 @@ privacy: private            # optional: keep the app off standard agents until t
                             # owner ticks one (spec/AGENTS.md section 5)
 permissions: [geolocation]  # optional: browser permissions the app may ask the
                             # owner for (only geolocation today; absent = none)
+opens_links:                # optional: other sites' links this app opens itself
+  - match: "https://x.com/*/status/*"   # (see "Links the app opens")
+    open: "/?post={url}"
 
 provides: [video-editing, short-form-video]   # capability slots (optional, recommended)
 recommends:                 # optional for non-AI apps; declared AI model is binding
@@ -130,6 +134,18 @@ and content-free credential counts must match before and after. Do not reauthori
 replace the running app with an older default-branch runtime just to rename it. Regenerate `apps.json` after
 changing host view overrides. Third-party app migrations belong to their publishers, not an unrelated repository.
 
+### Short name
+
+`short_name` (optional) is the name shown where space is tight, such as the phone's bottom bar tabs: one line of plain
+text, at most 20 characters, aim for 12 or fewer (the same idea as the web manifest's `short_name`). `name` stays the
+app's name everywhere else (window titles, Settings, app lists, the Store). A missing or malformed `short_name` means
+`name` is used; it is never a reason to refuse the app.
+
+```yaml
+name: WizardOS Tracker
+short_name: Tracker
+```
+
 ## State storage
 
 Everything an app must keep lives under `${APP_DATA_DIR}`, so the App Manager's backup and a box move carry it. Docker named volumes are not backed up. The App Manager therefore rewrites each top-level named volume in an app's compose to a bind mount at `${APP_DATA_DIR}/volumes/<name>`; on the first start after the rewrite it copies the old volume's contents there once (ownership and modes kept) and leaves the old volume in place for the owner to delete. A volume with a fixed `name:` is refused by the checker (rule 15); apps that need to give another app a folder use `shares`.
@@ -172,6 +188,24 @@ Declaring it never grants anything by itself. The shell lets a declaring app's f
 
 The App Manager validates the list and copies it to `apps.json`; the Agent Service passes it on in `/wizard/v1/apps`. Older shells ignore it.
 
+
+## Links the app opens
+
+Optional `opens_links:` lists the links to other sites that the app shows better inside Wizard itself, for example Wizard Social opening an X post (humanitylabs-org/wizard-ux#3037). When the owner taps a matching link anywhere in Wizard (a chat reply, Messenger, Mail, Notes, an app's page), the shell opens the app's own page for it beside the chat, with a way to open the original site, instead of sending the owner to that site.
+
+```yaml
+opens_links:
+  - match: "https://x.com/*/status/*"
+    open: "/?post={url}"
+  - match: "https://twitter.com/*/status/*"
+    open: "/?post={url}"
+```
+
+- `match` is a link pattern: `https://` or `http://`, one exact host name (no `*` in the host; `x.com` does not cover `www.x.com`, declare each), then a path where each `*` stands for exactly one path segment (never a `/`). The link's query and `#hash` are ignored, and a trailing `/` on the link is too. An `https://` pattern also matches the same link written with `http://`. At most 200 characters.
+- `open` is an address inside the app's own view, starting with `/` (resolved against the app's view, never another app or site; no `..`, no `//`). `{url}` in it is replaced by the tapped link, URL-encoded. At most 200 characters.
+- At most 16 entries. Malformed entries (a missing or wrong-shaped `match` or `open`) are dropped and the rest kept; the app itself is never refused for them.
+
+The shell only uses a declaration from the box's own app list, only for an installed app that is running and whose page answers, and only while the owner's switch allows it (wizard-ux `wizard/app-links`, off by default). With no matching app, a stopped app or a page that fails, the link opens exactly as it would without the declaration. When two apps match, the longer (more specific) pattern wins, then the first app in the list. The App Manager copies the cleaned list to `apps.json`; the Agent Service passes it on in `/wizard/v1/apps`. Older shells ignore it.
 
 ## Home-screen pins
 
@@ -242,6 +276,9 @@ Apps without `runtime.package` still install as before. New apps declare it; the
 14. Packaging (when `runtime.package` is present): it is `source`, `build` or `image`; every compose image is digest-pinned; `source` has no `build:` and mounts `${APP_SOURCE_DIR}` read-only; `build` has a `build:` whose context stays inside the repo and a Dockerfile with digest-pinned `FROM`s, hash-locked `pip install`s and no compile or bundle steps; `image` has no `build:`.
 15. Storage: no top-level volume sets `name:`; every `shares[].path` is relative and stays inside the app-data folder; every `mounts[]` names an app id, a share id and an absolute container path.
 16. Installable (index only, online): every image a box pulls (each compose service with `image:` and no `build:`, after `${VAR:-default}` resolves) answers an anonymous registry pull, with a build for every architecture in `supported_architectures`. A bare `${VAR}` or `pull_policy: never` fails, since a stranger's box has no way to get that image. While a new commit's image is still being published, the index keeps the last installable commit listed; a registry outage never delists; a listed commit whose own image disappears is delisted. How and where publishers build and host images, and how often the index re-checks, are implementation choices, not part of this rule.
+17. Cloud switches (DECISIONS #118, [APP_SWITCHES.md](../docs/APP_SWITCHES.md#cloud-switches-off-until-the-owner-turns-them-on-decisions-118)): each `switches.cloud` entry is a switch id with a one-line `sends` and `to`; no source file outside tests (`tests/`, `test_*.py`, `*.test.*`, `*.spec.*`) defaults a cloud switch on or writes it on (`"<id>": true`, `[<id>] = true`, `set(<id>, true)`, also through a constant holding the id); every `requires.models` feature has `switch: <a cloud switch id>` or `owner_asks: true`.
+18. Direct cloud calls (DECISIONS #118, [APP_SWITCHES.md](../docs/APP_SWITCHES.md#cloud-switches-off-until-the-owner-turns-them-on-decisions-118)): every model provider host (`CLOUD_AI_HOSTS` in `tools/check_wizard_md.py`: api.anthropic.com, api.openai.com, inference.tinfoil.sh and the like) named in a source file outside tests is declared in `cloud_hosts: {<host>: {sends, <gate>}}`, with a one-line `sends` and exactly one gate: `switch: <a cloud switch id>`, `owner_asks: true` or `owner_route: true`.
+19. Tinfoil only through an attesting client ([wizard-os#1623](https://github.com/humanitylabs-org/wizard-os/issues/1623); DECISIONS #118 counts Tinfoil as private only through a client that verifies its enclave): no source file outside tests names a Tinfoil host (`<host>.tinfoil.sh`, as a URL or a bare host in a constant, env default, template or comment; the help pages `tinfoil.sh`, `www.`, `docs.` and `dash.tinfoil.sh`, a tinfoil-proxy `--host` argument and an egress allowlist line excepted). A plain HTTPS call checks no enclave; reach Tinfoil through the Tinfoil app (its `/v1` box gateway or `/api/infer`), Tinfoil's SDK, or the pinned `ghcr.io/tinfoilsh/tinfoil-proxy` sidecar. An app that itself provides `private-inference` (the Tinfoil app) is the attesting client and is exempt.
 
 ## Skills: shipped skill + pointer skill
 

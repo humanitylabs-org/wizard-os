@@ -115,7 +115,7 @@ reads the `hermes-agent` app's `image/Dockerfile` at its pinned commit to prove 
 ## Hermes fork candidates (wizard-os#723)
 
 The WizardOS Hermes fork ([`humanitylabs-org/hermes-agent`](https://github.com/humanitylabs-org/hermes-agent),
-DECISIONS #116, #118) builds one plain upstream release, with no Wizard edits, into its own image so the build and
+DECISIONS #116, #120) builds one plain upstream release, with no Wizard edits, into its own image so the build and
 its provenance are ours. A snapshot that runs it is a
 **candidate** first: it sits in `releases/candidates/<base>-hermes-fork.<n>.json`, carries
 `"channel": "candidate"` and a pre-release version, and neither `releases/latest` nor `releases/stable` may name
@@ -139,7 +139,7 @@ any normal release, so moving installs to the fork stays one reviewed lock chang
 ```
 
 `tag`/`commit` are the **upstream base** release; `fork` is the fork commit the image was built from, and
-`image.commit` must equal it. With no Wizard edits (DECISIONS #118) the fork commit **is** the upstream tag's commit. `test_record` must be a real record (a fork pin can't be `none: …`). `rollback` is
+`image.commit` must equal it. With no Wizard edits (DECISIONS #120) the fork commit **is** the upstream tag's commit. `test_record` must be a real record (a fork pin can't be `none: …`). `rollback` is
 the pin to go back to (normally the base snapshot's). Online, the checker also proves the fork commit is on its
 branch, the GHCR digest exists, both architectures' `org.opencontainers.image.revision` equal the fork commit, and
 the pinned `hermes-agent` recipe builds `FROM <image ref>@<digest>`. A still-private image fails the digest check
@@ -271,6 +271,15 @@ both repos (it already has a valid record), mirror, done. Boxes that already too
 new release stay on it; the next promoted release moves them on. To drop the policy
 itself, remove the `fast_track` branch from both gates (fast-tracked records then fail
 `check`, so move `stable` back first).
+
+### Stock Runtipi on one channel (wizard-os#822)
+
+`"stock_runtipi": {"channels": ["latest"]}` in a release moves every box on those channels from the App Manager
+(the Runtipi fork) to stock Runtipi on its next update; a later release without it (or without that channel) moves
+the boxes it moved back. Promotion only moves the `stable` pointer, so a promoted release that names only `latest`
+never moves a For everyone box: Stable follows only when a release names `stable` too. The train copies the setting
+forward with the rest of latest. How a box decides, and what holds a move: wizard-app-manager
+`docs/stock-runtipi.md`. `tools/check_release.py` refuses any other shape.
 
 ## Developer mode
 

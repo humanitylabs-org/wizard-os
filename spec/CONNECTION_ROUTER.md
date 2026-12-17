@@ -62,6 +62,7 @@ requires:
       optional: true
 ```
 
+- `switch: <id>` names the app's cloud switch that turns this feature on, or `owner_asks: true` says it runs only on the owner's own tap each time. One of them is required (DECISIONS #118, [APP_SWITCHES.md](../docs/APP_SWITCHES.md#cloud-switches-off-until-the-owner-turns-them-on-decisions-118)).
 - `swap` is `ask` (default: the owner may approve a replacement) or `never`.
 - `recommends.model` stays for discovery and must equal one of the `tested_on` values.
 - A `services` slot counts as a `uses:` entry; it need not be listed twice. `recommend` names the provider app to install when none is present.

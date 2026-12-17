@@ -34,7 +34,7 @@ VERSION = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
 HERMES_TAG = re.compile(r"^v\d+\.\d+\.\d+$")          # a final upstream tag, never an rc build
 HERMES_IMAGE = re.compile(r"^docker\.io/nousresearch/hermes-agent:(v\d+\.\d+\.\d+)$")
 HERMES_UPSTREAM = "NousResearch/hermes-agent"
-# The WizardOS Hermes fork (DECISIONS #116, #118): an upstream release built in humanitylabs-org/hermes-agent.
+# The WizardOS Hermes fork (DECISIONS #116, #120): an upstream release built in humanitylabs-org/hermes-agent.
 HERMES_FORK_IMAGE = re.compile(r"^ghcr\.io/([a-z0-9._-]+)/hermes-agent:([A-Za-z0-9._-]{1,128})$")
 HERMES_FORK_TAG = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 CANDIDATE = "candidate"   # `"channel": "candidate"`: a snapshot to test, never what latest/stable installs
@@ -226,7 +226,20 @@ def shape(rel: dict) -> list[str]:
         d = defaults.get(slot)
         if not isinstance(d, dict) or d.get("app") != app:
             errs.append(f"default_apps.{slot}: must name {app}")
-    return errs + hermes_shape(rel)
+    return errs + stock_shape(rel) + hermes_shape(rel)
+
+
+def stock_shape(rel: dict) -> list[str]:
+    """`stock_runtipi` (wizard-os#822): the channels whose boxes this release moves to stock Runtipi (WAM
+    docs/stock-runtipi.md). Absent = no box moves, and boxes a release moved go back to the App Manager."""
+    if "stock_runtipi" not in rel:
+        return []
+    s = rel["stock_runtipi"]
+    chans = s.get("channels") if isinstance(s, dict) else None
+    if (not isinstance(chans, list) or not chans or len(set(map(str, chans))) != len(chans)
+            or any(c not in ("latest", "stable") for c in chans)):
+        return ["stock_runtipi: expected {\"channels\": [...]} naming latest and/or stable"]
+    return []
 
 
 def on_branch(repo: str, sha: str, branch: str) -> tuple[bool, str]:

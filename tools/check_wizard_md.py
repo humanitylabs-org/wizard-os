@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -354,6 +355,168 @@ def home_screen(manifest: dict) -> dict:
     return out
 
 
+# Cloud switches (DECISIONS #118, wizard-os#1617): a switch whose feature sends personal data off the box is declared in
+# `switches.cloud`; it is off by default and only the owner's own flip turns it on. Source that writes it on (a
+# default, an adoption or a migration) fails, and so does a model feature no cloud switch or owner tap gates.
+CLOUD_SKIP_DIRS = {".git", "node_modules", "vendor", "_vendor", "tests", "test", "__tests__", "e2e", "qa", "docs",
+                   "fixtures", "examples", ".github"}
+CLOUD_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ts", ".json", ".sh", ".go", ".rb", ".yml", ".yaml", ".toml"}
+CLOUD_TEST_FILE = re.compile(r"(^test_.*\.py$|_test\.py$|\.(test|spec)\.[a-z]+$)")
+TRUE = r"(?:True|true)\b"
+
+
+def cloud_switches(manifest: dict) -> object:
+    s = manifest.get("switches")
+    return s.get("cloud") if isinstance(s, dict) else None
+
+
+def cloud_shape_problems(cloud: object) -> list[str]:
+    if not isinstance(cloud, dict) or not cloud:
+        return ["switches.cloud must map each switch id to {sends, to}"]
+    out = []
+    for sid, v in cloud.items():
+        if not SLOT.fullmatch(str(sid)):
+            out.append(f"{sid}: not a switch id")
+        elif not (isinstance(v, dict) and set(v) <= {"sends", "to"} and all(isinstance(v.get(k), str) and str(v.get(k)).strip() for k in ("sends", "to"))):
+            out.append(f"{sid}: needs sends and to (one line each)")
+    return out
+
+
+def _cloud_sources(repo: Path):
+    found = []
+    for top, dirs, names in os.walk(repo):  # skipped folders are pruned, never walked (node_modules, .git)
+        dirs[:] = [x for x in dirs if x not in CLOUD_SKIP_DIRS]
+        found += [Path(top) / n for n in names]
+    for p in sorted(found):
+        rel = p.relative_to(repo)
+        if not p.is_file():
+            continue
+        if p.suffix not in CLOUD_SUFFIXES or CLOUD_TEST_FILE.search(p.name):
+            continue
+        try:
+            if p.stat().st_size > 2_000_000:
+                continue
+            yield str(rel), p.read_text(errors="replace")
+        except OSError:
+            continue
+
+
+def cloud_write_problems(repo: Path, ids: list[str]) -> list[str]:
+    """Where source turns a cloud switch on by itself: a default of true, or a literal write of true (switches files,
+    adoption, migration). The owner-flip handler writes the posted value, never a literal true, so it never matches."""
+    files = list(_cloud_sources(repo))
+    out = []
+    for sid in ids:
+        lit = rf"""['"]{re.escape(sid)}['"]"""
+        names = set()
+        for _, text in files:
+            names.update(re.findall(rf"(?m)^\s*(?:export\s+)?(?:const\s+|let\s+|var\s+)?([A-Za-z_]\w*)\s*(?::\s*\w+\s*)?=\s*{lit}\s*;?\s*(?:#.*|//.*)?$", text))
+        key = "(?:" + "|".join([lit] + [rf"\b{re.escape(n)}\b" for n in sorted(names)]) + ")"
+        writes = [rf"{key}\s*:\s*{TRUE}", rf"\[\s*{key}\s*\]\s*=\s*{TRUE}", rf"\(\s*{key}\s*,\s*(?:on\s*=\s*)?{TRUE}"]
+        idkey = re.compile(rf"""['"]?\bid['"]?\s*[:=]\s*{key}""")
+        default_true = re.compile(rf"""['"]?\bdefault['"]?\s*[:=]\s*{TRUE}""")
+        for rel, text in files:
+            for pat in writes:
+                for m in re.finditer(pat, text):
+                    out.append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1} writes {sid} on")
+            for m in idkey.finditer(text):
+                start = max(text.rfind("{", 0, m.start()), text.rfind("(", 0, m.start()), m.start() - 400)
+                end = text.find("}", m.end())
+                end = min(end if end >= 0 else len(text), m.end() + 600)
+                nxt = re.search(r"""['"]?\bid['"]?\s*[:=]""", text[m.end():end])
+                region = text[start:m.end() + nxt.start() if nxt else end]
+                if default_true.search(region):
+                    out.append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1} {sid} defaults on")
+    return sorted(set(out))
+
+
+def model_gate_problems(manifest: dict) -> list[str]:
+    req = manifest.get("requires")
+    models = req.get("models") if isinstance(req, dict) else None
+    if not isinstance(models, dict):
+        return []
+    cloud = cloud_switches(manifest)
+    ids = set(cloud) if isinstance(cloud, dict) else set()
+    out = []
+    for name, f in models.items():
+        f = f if isinstance(f, dict) else {}
+        if f.get("owner_asks") is True:  # private_data narrows the providers; Tinfoil is still a cloud (#118)
+            continue
+        if f.get("switch") not in ids:
+            out.append(f"{name}: name its cloud switch (switch: <id in switches.cloud>) or owner_asks: true")
+    return out
+
+
+# Tinfoil only through an attesting client (wizard-os#1623; DECISIONS #118: Tinfoil is private only through a client
+# that verifies its enclave). That is the Tinfoil app, Tinfoil's SDK, or the pinned tinfoil-proxy, none of which needs
+# a Tinfoil host name in app source. A plain HTTPS call to a Tinfoil host checks nothing, so source outside tests must
+# not name one, as a URL or as a bare host (a constant, an env default, a template), comments included. Not calls: the
+# help pages, a tinfoil-proxy `--host` argument (the proxy attests it) and an egress allowlist. An app that itself
+# provides `private-inference` (the Tinfoil app) is the attesting client and is not scanned.
+TINFOIL_HOST = re.compile(r"(?<![a-z0-9.@-])((?:[a-z0-9-]+\.)*tinfoil\.sh)(?![a-z0-9-]|\.[a-z0-9])", re.I)
+TINFOIL_NOT_A_CALL = {"tinfoil.sh", "www.tinfoil.sh", "docs.tinfoil.sh", "dash.tinfoil.sh"}  # web pages, help links
+TINFOIL_ATTESTED_LINE = re.compile(r"--host\b|allowlist", re.I)  # tinfoil-proxy's upstream, an egress allowlist
+
+
+def tinfoil_direct_problems(repo: Path, manifest: dict) -> list[str]:
+    provides = manifest.get("provides")
+    if isinstance(provides, list) and "private-inference" in provides:
+        return []
+    out = []
+    for rel, text in _cloud_sources(repo):
+        for m in TINFOIL_HOST.finditer(text):
+            host = m.group(1).lower()
+            start = text.rfind("\n", 0, m.start()) + 1
+            end = text.find("\n", m.end())
+            if host in TINFOIL_NOT_A_CALL or TINFOIL_ATTESTED_LINE.search(text[start:end if end >= 0 else len(text)]):
+                continue
+            out.append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1} names {host}")
+    return sorted(set(out))
+
+
+# Direct calls to a cloud AI host (DECISIONS #118, wizard-os#1617): an app that talks to a model provider's API itself,
+# not through a `requires.models` feature, declares each host it calls in `cloud_hosts` with what it sends and its gate.
+CLOUD_AI_HOSTS = ("api.anthropic.com", "api.openai.com", "inference.tinfoil.sh", "generativelanguage.googleapis.com",
+                  "aiplatform.googleapis.com", "openrouter.ai", "api.mistral.ai", "api.groq.com", "api.together.xyz",
+                  "api.deepseek.com", "api.x.ai", "api.cohere.com", "api.cohere.ai", "api.perplexity.ai",
+                  "api.fireworks.ai", "api.replicate.com", "api.elevenlabs.io", "api.deepgram.com", "api.assemblyai.com")
+CLOUD_HOST_RE = re.compile(r"(?<![\w.-])(" + "|".join(re.escape(h) for h in CLOUD_AI_HOSTS) + r")(?![\w-]|\.[\w-])")
+CLOUD_GATES = ("switch", "owner_asks", "owner_route")
+
+
+def cloud_host_shape_problems(manifest: dict) -> list[str]:
+    hosts = manifest.get("cloud_hosts")
+    if not isinstance(hosts, dict) or not hosts:
+        return ["cloud_hosts must map each host to {sends, and one of switch, owner_asks, owner_route}"]
+    cloud = cloud_switches(manifest)
+    ids = set(cloud) if isinstance(cloud, dict) else set()
+    out = []
+    for host, v in hosts.items():
+        if not isinstance(v, dict) or not set(v) <= {"sends", *CLOUD_GATES} \
+                or not isinstance(v.get("sends"), str) or not v["sends"].strip() or "\n" in v["sends"]:
+            out.append(f"{host}: needs sends (one line) and one gate")
+            continue
+        gates = [g for g in CLOUD_GATES if g in v]
+        if len(gates) != 1:
+            out.append(f"{host}: name exactly one gate (switch, owner_asks or owner_route)")
+        elif gates[0] == "switch" and v["switch"] not in ids:
+            out.append(f"{host}: switch {v['switch']} is not in switches.cloud")
+        elif gates[0] != "switch" and v[gates[0]] is not True:
+            out.append(f"{host}: {gates[0]} must be true")
+    return out
+
+
+def cloud_host_problems(repo: Path, manifest: dict) -> list[str]:
+    """Each cloud AI host named in source outside tests that cloud_hosts does not declare, with its file:line."""
+    declared = manifest.get("cloud_hosts") if isinstance(manifest.get("cloud_hosts"), dict) else {}
+    out = []
+    for rel, text in _cloud_sources(repo):
+        for m in CLOUD_HOST_RE.finditer(text):
+            if m.group(1) not in declared:
+                out.append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1} calls {m.group(1)}")
+    return sorted(set(out))
+
+
 def check(repo: Path, github: str | None = None) -> list[tuple[str, bool, str]]:
     out: list[tuple[str, bool, str]] = []
 
@@ -469,6 +632,23 @@ def check(repo: Path, github: str | None = None) -> list[tuple[str, bool, str]]:
     except Exception as e:
         probs = [str(e)]
     rule("storage (rule 15)", not probs, "; ".join(probs))
+    cloud = cloud_switches(d)
+    if cloud is not None:
+        probs = cloud_shape_problems(cloud)
+        rule("cloud switches declare sends and to", not probs, "; ".join(probs))
+        if not probs:
+            probs = cloud_write_problems(repo, [str(k) for k in cloud] if isinstance(cloud, dict) else [])
+            rule("cloud switches are off until the owner turns them on (DECISIONS #118)", not probs, "; ".join(probs)[:300])
+    probs = tinfoil_direct_problems(repo, d)
+    rule("Tinfoil only through the Tinfoil app or another attesting client (wizard-os#1623)", not probs,
+         ("; ".join(probs)[:300] + ": use the Tinfoil app, Tinfoil's SDK or the pinned tinfoil-proxy") if probs else "")
+    probs = model_gate_problems(d)
+    if probs or (isinstance(d.get("requires"), dict) and d["requires"].get("models")):
+        rule("model features are gated by a cloud switch or the owner's tap (DECISIONS #118)", not probs, "; ".join(probs))
+    probs = cloud_host_shape_problems(d) if "cloud_hosts" in d else []
+    probs += cloud_host_problems(repo, d) if not probs else []
+    if probs or "cloud_hosts" in d:
+        rule("calls to cloud AI hosts are declared and gated (DECISIONS #118)", not probs, "; ".join(probs)[:300])
     if d.get("publisher") is not None:
         rule("publisher is an npub", bool(NPUB.fullmatch(str(d.get("publisher")))), str(d.get("publisher")))
     if github:

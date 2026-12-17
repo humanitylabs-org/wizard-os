@@ -26,6 +26,16 @@ def setUpModule():
     p = mock.patch.object(rt, "hotfix_prs", return_value=[])
     p.start()
     unittest.addModuleCleanup(p.stop)
+    # Nor downloads.aiwizards.com: a Mac disk for the candidate is staged unless a test says otherwise (MacDiskGate).
+    d = mock.patch.object(rt, "mac_disk_for", return_value="os/candidate.json")
+    d.start()
+    unittest.addModuleCleanup(d.stop)
+    # The soak machinery stays for launch (TESTERS_ARE_EVERYONE off): these tests run it with the switch off, the
+    # subprocess ones too. TestersAreEveryone below turns it on.
+    for q in (mock.patch.object(rt, "TESTERS_ARE_EVERYONE", False),
+              mock.patch.dict("os.environ", {"WIZARD_TRAIN_TESTERS_ARE_EVERYONE": "0"})):
+        q.start()
+        unittest.addModuleCleanup(q.stop)
 
 
 class Tiers(unittest.TestCase):
@@ -202,6 +212,7 @@ class Troubleshooter(unittest.TestCase):
         src = (HERE.parent / "release_train.py").read_text()
         block = src[src.index("def plan("):src.index("def next_version(")]
         self.assertEqual(block.count("published_host(comp, d, L)"), 2)
+        self.assertEqual(block.count("published_host(comp, clone(repo, work), L)"), 1)   # first pin
 
     def test_a_release_without_the_pin_is_listed_not_a_crash(self):
         S = {"version": "1", "components": {c: {"commit": "a" * 40} for c in rt.FIX_REPOS if c != "wizard-troubleshooter"},
@@ -223,6 +234,62 @@ class Troubleshooter(unittest.TestCase):
                 mock.patch.object(rt, "merged_prs", side_effect=lambda repo, *a: [p for p in prs if p["repo"] == repo]):
             cls, items, got = rt.ride_alongs(Path("/tmp"), S, C)
         self.assertEqual((cls, items, [p["number"] for p in got]), ("fix", [], [63]))
+
+
+
+class SetupPage(unittest.TestCase):
+    """The first-run setup page (humanitylabs-org/wizard-setup) is host tooling pinned like the Troubleshooter; a release
+    that never pinned it gets it on the next For testers cut."""
+    SP = "humanitylabs-org/wizard-setup"
+
+    def setUp(self):
+        latest = (ROOT / "releases" / "latest").read_text().strip()
+        self.L = json.loads((ROOT / "releases" / f"{latest}.json").read_text())
+
+    def test_it_is_a_host_component(self):
+        self.assertEqual(rt.FIX_REPOS["wizard-setup"], self.SP)
+        self.assertEqual(rt.HOST_COMPONENTS["wizard-setup"][1:], ("test", ("server.py", "static/index.html")))
+        self.assertEqual(rt.HOST_INSTALLERS["wizard-setup"], "wam setup-page")
+
+    def test_first_pin_adds_the_row_and_passes_check_release(self):
+        L = json.loads(json.dumps(self.L))
+        L["components"].pop("wizard-setup", None)
+        pub = {"commit": "e" * 40, "ci_run": "https://github.com/x/y/actions/runs/2"}
+        C = rt.candidate_json(L, "9.9.9", {"wizard-setup": pub}, "0.0.1", [])
+        row = C["components"]["wizard-setup"]
+        self.assertEqual((row["repo"], row["commit"], row["branch"]), (self.SP, "e" * 40, "main"))
+        self.assertIn("wam setup-page", row["note"])
+        self.assertIn("Setup page none -> eeeeeeee", C["name"])
+        for name in L["components"]:
+            self.assertEqual(C["components"][name], L["components"][name], name)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "9.9.9.json"
+            p.write_text(json.dumps(C, indent=2) + "\n")
+            r = subprocess.run([sys.executable, str(HERE.parent / "check_release.py"), "--offline", str(p)],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_plan_pins_it_on_a_cut_only(self):
+        L = json.loads(json.dumps(self.L)); L["components"].pop("wizard-setup", None)
+        S = json.loads(json.dumps(L))
+        files = {"releases/stable": "1.0.0\n", "releases/latest": "1.0.1\n",
+                 "releases/1.0.0.json": json.dumps(S), "releases/1.0.1.json": json.dumps(L)}
+        pub = {"commit": "e" * 40, "ci_run": "u"}
+        with mock.patch.object(rt, "clone", return_value=Path("/nonexistent")), \
+                mock.patch.object(rt, "show", side_effect=lambda repo, ref, path: files[path]), \
+                mock.patch.object(rt, "merged_prs", return_value=[]), \
+                mock.patch.object(rt, "is_ancestor", return_value=True), \
+                mock.patch.object(rt, "sh", return_value=""), \
+                mock.patch.object(rt, "lock_moves", return_value=[]), \
+                mock.patch.object(rt, "published", return_value=None), \
+                mock.patch.object(rt, "published_wam", return_value=None), \
+                mock.patch.object(rt, "next_version", return_value="1.0.2"), \
+                mock.patch.object(rt, "published_host", side_effect=lambda c, d, l: pub if c == "wizard-setup" else None):
+            cut = rt.plan(Path("/tmp"), any_merge=True)
+            fixes_only = rt.plan(Path("/tmp"), any_merge=False)
+        self.assertEqual(cut["moves"], {"wizard-setup": pub})
+        self.assertEqual((cut["candidate"], cut["cut"]), ("1.0.2", True))
+        self.assertNotIn("wizard-setup", fixes_only["moves"])
 
 
 class Classification(unittest.TestCase):
@@ -302,7 +369,7 @@ class Gate(unittest.TestCase):
     def test_a_failed_upgrade_test_stops_before_any_promotion(self):
         """run() returns STOPPED and never calls promote_stable.py promote when the rig fails."""
         src = (HERE.parent / "release_train.py").read_text()
-        i_rig, i_promote = src.index('rig.get("passed")'), src.index('"promote", V, "--from", stable')
+        i_rig, i_promote = src.index('rig.get("passed")'), src.index('"promote", V, "--from", frm')
         self.assertLess(i_rig, i_promote)
         block = src[i_rig:i_promote]
         self.assertIn("return rep", block)
@@ -318,7 +385,7 @@ class Gate(unittest.TestCase):
         src = (HERE.parent / "release_train.py").read_text()
         i_gate = src.index('if cls != "fix" and not feature_fast_track and mode != "soaked":')
         self.assertLess(i_gate, src.index("cmd = [sys.executable, str(RIG)"))
-        self.assertLess(i_gate, src.index('"promote", V, "--from", stable'))
+        self.assertLess(i_gate, src.index('"promote", V, "--from", frm'))
         self.assertIn("return rep", src[i_gate:src.index("cmd = [sys.executable, str(RIG)")])
         self.assertIn("a.feature_fast_track", src)
 
@@ -701,7 +768,7 @@ class ForTestersForEveryone(unittest.TestCase):
         i = src.index('if mode == "soaked":     # the normal gate')
         block = src[i:src.index("else:", i)]
         self.assertNotIn("--fast-track", block)
-        self.assertIn('"promote", V, "--from", stable, "--evidence", evidence', block)
+        self.assertIn('"promote", V, "--from", frm, "--evidence", evidence', block)
         # it still needs a passed upgrade test first
         self.assertLess(src.index('rig.get("passed")'), i)
 
@@ -1068,4 +1135,225 @@ class DeferredCutBudgetTest(unittest.TestCase):
         self.assertLess(rt.run_deadline(), 10_000)
         rt.restart_run_budget()
         self.assertGreater(rt.run_deadline(), rt.time.time() + rt.RUN_BUDGET_S - 5)
+
+
+
+class PromotionProvenance(unittest.TestCase):
+    """wizard-app-manager#1208: the 0.3.500 Stable mirror said "Soaked 72h on For testers" for a 24h hotfix-lane
+    fast-track, and its upgrade test went 0.3.483 -> 0.3.500 while boxes ran 0.3.464 (the 0.3.483 Stable mirror,
+    wizard-app-manager#1175, stopped on a review finding and never merged)."""
+
+    REC = Path(__file__).resolve().parents[2] / "releases" / "promotions" / "0.3.500.json"
+
+    def test_a_fast_track_is_written_up_as_one_with_its_real_hours(self):
+        rec = json.loads(self.REC.read_text())
+        line = rt.provenance_line(rec)
+        self.assertTrue(line.startswith("Fast-tracked as **feature** after 24h 18m on For testers "
+                                        "(2026-11-30T02:12:56Z → 2026-12-01T02:31:36Z), not the 72h soak: "
+                                        "Hotfix lane (wizard-os#434): wizard-ux#2133"), line)
+        self.assertNotIn("Soaked", line)
+        self.assertIn("Full reason in `promotions/0.3.500.json`", line)
+        self.assertIn("wizard-ux#2100; no open release-blocker.", line)
+        self.assertNotIn("(issues ", line)
+        self.assertLess(len(line), 900)
+        long = dict(rec, fast_track={"classification": "fix", "reason": "Release train: " + "word, " * 200 + "end. More."})
+        cut = rt.provenance_line(long)
+        self.assertIn("word … Full reason", cut)
+        self.assertLess(len(cut), 700)
+
+    def test_a_soaked_promotion_says_its_real_soak(self):
+        rec = {"version": "0.3.9", "latest_since": "2026-11-01T00:00:00Z", "promoted_at": "2026-11-04T07:30:00Z",
+               "upgrade_test": {"from": "0.3.8", "to": "0.3.9", "passed": True, "evidence": "e"}}
+        self.assertEqual(rt.provenance_line(rec),
+                         "Soaked 79h 30m on For testers (2026-11-01T00:00:00Z → 2026-11-04T07:30:00Z).")
+
+    def test_the_readme_line_and_commit_come_from_the_record_not_the_mode(self):
+        src = (HERE.parent / "release_train.py").read_text()
+        self.assertNotIn("'Soaked ' + str(SOAK_HOURS)", src)
+        self.assertIn('f"{provenance_line(rec)} Installed upgrade {frm} → {V} passed: wizard-os {evidence_rel}', src)
+        self.assertIn('f"Promote {V} to stable ({how_rec}, release train)"', src)
+
+    def test_the_upgrade_test_starts_from_the_stable_boxes_run(self):
+        def show_stable(value):
+            return mock.patch.object(rt, "show", side_effect=lambda d, ref, f: value if f == "releases/stable"
+                                     else self.fail(f))
+        with show_stable("0.3.464\n"):
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.464")
+        with show_stable("0.3.483\n"):     # mirror current: same as wizard-os
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.483")
+        with show_stable("0.3.500\n"):     # never "from" the candidate itself
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.483")
+        with show_stable("garbage here\n"):
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.483")
+        with mock.patch.object(rt, "show", side_effect=rt.Stop("no file")):
+            self.assertEqual(rt.boxes_stable(Path("."), "0.3.483", "0.3.500"), "0.3.483")
+        src = (HERE.parent / "release_train.py").read_text()
+        i_frm = src.index("frm = boxes_stable(wam, stable, V)")
+        self.assertLess(i_frm, src.index('cmd = [sys.executable, str(RIG), "run", "--from", frm, "--to", V'))
+        self.assertEqual(src.count('"promote", V, "--from", frm'), 4)
+
+    def test_a_merged_stable_mirror_closes_older_stalled_stable_mirrors(self):
+        prs = [{"number": 1175, "headRefName": "promote/0.3.483-mirror-train", "url": "u1175"},
+               {"number": 1207, "headRefName": "promote/0.3.500-mirror-train", "url": "u1207"},
+               {"number": 1300, "headRefName": "promote/0.3.600-mirror-train", "url": "u1300"},
+               {"number": 1150, "headRefName": "release/0.3.480-mirror-train", "url": "u1150"}]
+        with mock.patch.object(rt, "gh_json", return_value=prs), mock.patch.object(rt, "sh") as sh:
+            closed = rt.close_replaced_mirrors("0.3.500", "u1207", lambda m: None, rt.PROMOTE_MIRROR_BRANCH)
+        self.assertEqual(closed, ["#1175"])
+        self.assertEqual(sh.call_args.args[0][:3], ["gh", "pr", "close"])
+        self.assertEqual(sh.call_args.args[0][3], "1175")
+        with mock.patch.object(rt, "gh_json", return_value=prs), mock.patch.object(rt, "sh"):
+            self.assertEqual(rt.close_replaced_mirrors("0.3.500", "x", lambda m: None), ["#1150"])   # cut mirrors as before
+        src = (HERE.parent / "release_train.py").read_text()
+        self.assertIn('close_replaced_mirrors(V, rep["promote_mirror_pr"], step, PROMOTE_MIRROR_BRANCH)', src)
+
+
+class TestersAreEveryone(unittest.TestCase):
+    """Miguel, 8 Dec 2026: For testers builds go to For everyone too until launch, behind one switch."""
+
+    def test_the_switch_is_on_until_launch_and_env_turns_it_off(self):
+        src = (HERE.parent / "release_train.py").read_text()
+        self.assertIn('TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "1") != "0"', src)
+        for env, want in (({}, "true"), ({"WIZARD_TRAIN_TESTERS_ARE_EVERYONE": "0"}, "false")):
+            e = {k: v for k, v in __import__("os").environ.items() if k != "WIZARD_TRAIN_TESTERS_ARE_EVERYONE"}
+            done = subprocess.run([sys.executable, "-c", "import release_train as rt; print(str(rt.TESTERS_ARE_EVERYONE).lower())"],
+                                  cwd=HERE.parent, env={**e, **env}, capture_output=True, text=True, check=True)
+            self.assertEqual(done.stdout.strip(), want)
+
+    def test_latest_is_due_at_once_with_no_soak_and_no_mac_disk(self):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
+                mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch.object(rt, "mac_disk_for", side_effect=AssertionError("pre-launch: no disk gate")), \
+                mock.patch.object(rt, "soaked_for", side_effect=AssertionError("no soak measured")):
+            due, why, hours, hf, v = rt.soak_gate("0.3.700", "0.3.702", Path("/nonexistent"))
+        self.assertEqual((due, why, hours, hf, v), (True, "", None, [], "0.3.702"))
+
+    def test_a_release_blocker_still_holds_it(self):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
+                mock.patch.object(rt, "release_blockers", return_value=["u1 broken"]):
+            due, why, _, _, v = rt.soak_gate("0.3.700", "0.3.702", Path("/nonexistent"))
+        self.assertFalse(due)
+        self.assertTrue(why.startswith("HELD: 1 open release-blocker"), why)
+
+    def test_nothing_to_promote_when_stable_is_latest(self):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
+                mock.patch.object(rt, "release_blockers", side_effect=AssertionError("not asked")):
+            due, why, _, _, _ = rt.soak_gate("0.3.702", "0.3.702", Path("/nonexistent"))
+        self.assertFalse(due)
+        self.assertTrue(why.startswith("nothing to promote"), why)
+
+    def test_check_prints_the_switch(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rt, "STATE", Path(d)), \
+                mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
+                mock.patch.object(rt, "clone", return_value=Path(d)), \
+                mock.patch.object(rt, "show", side_effect=lambda repo, ref, f: "0.3.702\n" if f.endswith("latest") else "0.3.700\n"), \
+                mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            self.assertEqual(rt.main(["--work", d, "promote-soaked", "--check"]), 0)
+        self.assertIn("due=true\ntesters_are_everyone=true\n", out.getvalue())
+
+    def test_promotion_is_a_recorded_fast_track(self):
+        src = (HERE.parent / "release_train.py").read_text()
+        branch = src[src.index('if mode == "soaked" and rep.get("testers_are_everyone"):'):]
+        branch = branch[:branch.index("elif mode")]
+        self.assertIn('"--fast-track"', branch)
+        self.assertIn("EVERYONE_REASON", branch)
+        # The installed upgrade test still runs before any promotion.
+        self.assertLess(src.index("cmd = [sys.executable, str(RIG)"), src.index('rep.get("testers_are_everyone"):   #'))
+
+    def test_release_cut_promotes_in_the_same_run(self):
+        wf = (ROOT / ".github" / "workflows" / "release-cut.yml").read_text()
+        job = wf[wf.index("\n  everyone:\n"):]
+        self.assertIn("needs: cut", job)
+        self.assertIn("inputs.dry_run", job)        # never after a dry-run cut
+        self.assertIn("grep -q '^testers_are_everyone=true'", job)
+        self.assertIn("python3 tools/release_train.py promote-soaked --check", job)
+        self.assertIn("timeout 9600 python3 tools/release_train.py promote-soaked\n", job)
+        self.assertIn("uses: ./.github/actions/upgrade-rig-setup", job)
+        self.assertIn("group: release-train", wf)
+
+
+class MacDiskGate(unittest.TestCase):
+    """Promotion disk first (Miguel, 11 Dec 2026): For everyone moves only once a Mac disk carrying that release is
+    staged or public, so a fresh Mac install never updates WizardOS at first setup."""
+
+    def gate(self, staged, testers_are_everyone=False):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", testers_are_everyone), \
+                mock.patch.object(rt, "soaked_for", return_value=100.0), \
+                mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch.object(rt, "mac_disk_for", return_value=staged) as disk:
+            got = rt.soak_gate("0.3.776", "0.3.780", Path("/nonexistent"))
+        return got, disk
+
+    def test_no_disk_holds_the_promotion_and_says_how_to_build_it(self):
+        (due, why, _, _, v), disk = self.gate(None)
+        self.assertFalse(due)
+        self.assertEqual(v, "0.3.780")
+        disk.assert_called_once_with("0.3.780")
+        self.assertIn("WAITING FOR THE MAC DISK", why)
+        self.assertIn("gh workflow run os-image.yml -R humanitylabs-org/try-wizard -f version=next -f wizardos=0.3.780",
+                      why)
+        self.assertIn("Stable stays 0.3.776", why)
+
+    def test_a_staged_disk_lets_it_through(self):
+        (due, why, _, _, v), _ = self.gate("os/candidate.json")
+        self.assertEqual((due, why, v), (True, "", "0.3.780"))
+
+    def test_the_soaked_path_waits_for_the_disk_too(self):
+        with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", False), \
+                mock.patch.object(rt, "soaked_for", return_value=100.0), \
+                mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch.object(rt, "mac_disk_for", return_value=None):
+            due, why, _, _, _ = rt.soak_gate("0.3.776", "0.3.780", Path("/nonexistent"))
+        self.assertFalse(due)
+        self.assertIn("WAITING FOR THE MAC DISK", why)
+
+    def test_the_gate_can_be_switched_off(self):
+        with mock.patch.object(rt, "MAC_DISK_GATE", False):
+            (due, why, _, _, _), disk = self.gate(None)
+        self.assertTrue(due, why)
+        disk.assert_not_called()
+
+    def test_which_feeds_count(self):
+        feeds = {"os/candidate.json": {"wizardosRelease": "0.3.779"}, "os/latest.json": {"wizardosRelease": "0.3.776"},
+                 "os-beta/latest.json": {"wizardosRelease": "0.3.780"}}
+
+        def urlopen(req, timeout=20):
+            key = req.full_url.split(rt.MAC_DOWNLOADS + "/", 1)[1].split("?", 1)[0]
+            if key not in feeds:
+                raise OSError("404")
+            return mock.MagicMock(**{"__enter__.return_value.read.return_value": json.dumps(feeds[key]).encode()})
+        d = mock.patch.object(rt, "mac_disk_for", REAL_MAC_DISK_FOR)
+        with d, mock.patch.object(rt.urllib.request, "urlopen", side_effect=urlopen):
+            self.assertEqual(rt.mac_disk_for("0.3.780"), "os-beta/latest.json")
+            self.assertEqual(rt.mac_disk_for("0.3.779"), "os/candidate.json")
+            self.assertEqual(rt.mac_disk_for("0.3.770"), "os/latest.json")   # public disk already newer
+            self.assertIsNone(rt.mac_disk_for("0.3.781"))
+            feeds.clear()                                                    # unreadable: fails closed
+            self.assertIsNone(rt.mac_disk_for("0.3.780"))
+
+    def test_a_landed_promotion_tells_try_wizard_and_never_fails_on_it(self):
+        steps = []
+        with mock.patch.object(rt, "sh", return_value="") as sh:
+            rt.notify_mac_disk("0.3.780", steps.append)
+        cmd = sh.call_args[0][0]
+        self.assertEqual(cmd[:4], ["gh", "api", "-X", "POST"])
+        self.assertIn("repos/humanitylabs-org/try-wizard/dispatches", cmd)
+        self.assertIn("event_type=wizardos-stable-moved", cmd)
+        self.assertIn("client_payload[stable]=0.3.780", cmd)
+        self.assertIn("switches to the staged 0.3.780 disk", steps[-1])
+        with mock.patch.object(rt, "sh", side_effect=rt.Stop("HTTP 403")):
+            rt.notify_mac_disk("0.3.780", steps.append)
+        self.assertIn("could not tell", steps[-1])
+        self.assertIn("6-hourly", steps[-1])
+
+    def test_run_notifies_after_the_public_stable_pointer_moved(self):
+        src = (ROOT / "tools" / "release_train.py").read_text()
+        tail = src.split('wait_public("stable"', 1)[1]
+        self.assertLess(tail.index("notify_mac_disk(V, step)"), tail.index('rep["outcome"] = f"PROMOTED'))
+
+
+REAL_MAC_DISK_FOR = rt.mac_disk_for
+
+
 

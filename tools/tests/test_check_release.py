@@ -56,6 +56,15 @@ class Shape(unittest.TestCase):
         self.assertEqual(p.returncode, 1, p.stdout)
         self.assertIn("FAIL", p.stdout)
 
+    def test_the_stock_runtipi_setting_names_known_channels(self):
+        sys.path.insert(0, str(HERE.parent))
+        import check_release
+        for ok in ({"channels": ["latest"]}, {"channels": ["latest", "stable"]}):
+            self.assertEqual(check_release.stock_shape({"stock_runtipi": ok}), [])
+        self.assertEqual(check_release.stock_shape({}), [])
+        for bad in ({"channels": []}, {"channels": ["beta"]}, ["latest"], {"channels": ["latest", "latest"]}):
+            self.assertTrue(check_release.stock_shape({"stock_runtipi": bad}), bad)
+
 
 # The pin fresh installs ran in 0.3.21: hermes-agent app e8ae558 builds FROM this image (checked 21 Oct 2026).
 SEPTEMBER_PIN = {
@@ -285,6 +294,19 @@ class HermesPinBumpNeedsForkBuild(unittest.TestCase):
         self.candidate(fork_commit="1" * 40)
         p = run(str(self.rel / "0.3.901.json"), "--offline")
         self.assertEqual(p.returncode, 1, p.stdout)
+
+    def test_the_writer_defaults_to_the_hermes_lock_tag(self):
+        sys.path.insert(0, str(HERE.parent))
+        import hermes_fork_candidate
+        lock = json.loads((ROOT / "releases" / "hermes-lock.json").read_text())
+        self.assertEqual(hermes_fork_candidate.lock_tag(), lock["hermes"]["tag"])
+
+    def test_every_real_pin_bump_has_its_fork_build(self):
+        # The pin bumps already cut since the rule (0.3.728 moved to v0.23.6) carry their candidate in releases/.
+        import check_release
+        for f in sorted((ROOT / "releases").glob("0.3.*.json")):
+            rel = json.loads(f.read_text())
+            self.assertEqual(check_release.fork_build_record(rel, f), [], f.name)
 
     def test_same_pin_as_the_release_before_needs_nothing(self):
         self.write("0.3.902", json.loads((ROOT / "releases" / "0.3.466.json").read_text()))
