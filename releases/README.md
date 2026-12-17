@@ -126,15 +126,15 @@ any normal release, so moving installs to the fork stays one reviewed lock chang
 ```json
 "channel": "candidate",
 "hermes": {
-  "tag": "v0.23.3",
-  "commit": "caafe5389ae585ef77387a962aee05b1bcf17029",
+  "tag": "v0.23.6",
+  "commit": "a6d60eda2aa6d0bf59189a79647ca8e35600a141",
   "fork": {"repo": "humanitylabs-org/hermes-agent", "branch": "main",
            "tag": "sha-<commit>", "commit": "<commit>"},
   "image": {"ref": "ghcr.io/humanitylabs-org/hermes-agent:sha-<commit>", "digest": "sha256:<multi-arch>",
             "commit": "<commit>", "architectures": ["amd64", "arm64"],
             "ci_run": "https://github.com/humanitylabs-org/hermes-agent/actions/runs/<id>"},
   "test_record": "<forum test run link, or docs/acceptance/hermes-<tag>.md>",
-  "rollback": {"tag": "v2026.9.24", "commit": "f97608f…", "image": {"ref": "docker.io/nousresearch/hermes-agent:v2026.9.24", "digest": "sha256:fca358f…"}}
+  "rollback": {"tag": "v0.23.6", "commit": "a6d60ed…", "image": {"ref": "docker.io/nousresearch/hermes-agent:v0.23.6", "digest": "sha256:0baca7f…"}}
 }
 ```
 
@@ -145,14 +145,19 @@ branch, the GHCR digest exists, both architectures' `org.opencontainers.image.re
 the pinned `hermes-agent` recipe builds `FROM <image ref>@<digest>`. A still-private image fails the digest check
 until it is made public, as everything a fresh install downloads must be.
 
+- Put the tag on the fork's `main`: merge the upstream tag's commit into it with a merge commit (a PR from a branch
+  at that commit, as humanitylabs-org/hermes-agent#2 did for v0.23.6), so the online check finds it on `main`.
 - Build the image: [`tools/hermes-fork/image.yml`](../tools/hermes-fork/image.yml) is the fork's
-  `.github/workflows/wizard-image.yml`. Run it by hand with the upstream tag and its commit
-  (`gh workflow run wizard-image.yml -R humanitylabs-org/hermes-agent -f tag=v0.23.3 -f commit=<sha>`); it refuses a
-  commit the upstream tag does not name, and its summary prints the digest and the next command.
+  `.github/workflows/wizard-image.yml` (keep the two identical). Run it by hand with the upstream tag and its commit
+  (`gh workflow run wizard-image.yml -R humanitylabs-org/hermes-agent -f tag=v0.23.6 -f commit=<sha>`); it refuses a
+  commit the upstream tag does not name, stamps the release version the way upstream's own release build does (so
+  Hermes reports `v0.23.6`, not `vgit.<sha>`), and its summary prints the digest and the next command.
 - Write the candidate: `python3 tools/hermes_fork_candidate.py --fork-commit <sha> --digest <digest> --ci-run <run> --test-record <link>`
   (base = what `releases/latest` names; `--agent-repo/--agent-commit` pin a recipe that builds FROM the fork image).
-- Fresh-VM run: `tools/acceptance/hermes/locked.py ghcr.io/humanitylabs-org/hermes-agent@<digest> nousresearch/hermes-agent@<pinned digest>`
-  (set `GHCR_TOKEN` to a `read:packages` token while the image is private).
+- Acceptance: the seven checks of `tools/acceptance/hermes/check.py`, starting on the official image of the same tag,
+  updating to the fork image and rolling back. On Thales in a fresh VM: `tools/acceptance/hermes/locked.py
+  ghcr.io/humanitylabs-org/hermes-agent@<digest> nousresearch/hermes-agent@<pinned digest>`; the builder runs the same
+  `check.py` on its own Docker (record: `docs/acceptance/hermes-fork-<tag>.md`).
 
 **Every pin bump has one (James, 30 Nov 2026, wizard-os#726).** A numbered release after 0.3.515 whose Hermes pin
 differs from the release before it fails `check_release.py` (offline too) unless `releases/candidates/` holds a

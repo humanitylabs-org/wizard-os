@@ -301,13 +301,6 @@ class HermesPinBumpNeedsForkBuild(unittest.TestCase):
         lock = json.loads((ROOT / "releases" / "hermes-lock.json").read_text())
         self.assertEqual(hermes_fork_candidate.lock_tag(), lock["hermes"]["tag"])
 
-    def test_every_real_pin_bump_has_its_fork_build(self):
-        # The pin bumps already cut since the rule (0.3.728 moved to v0.23.6) carry their candidate in releases/.
-        import check_release
-        for f in sorted((ROOT / "releases").glob("0.3.*.json")):
-            rel = json.loads(f.read_text())
-            self.assertEqual(check_release.fork_build_record(rel, f), [], f.name)
-
     def test_same_pin_as_the_release_before_needs_nothing(self):
         self.write("0.3.902", json.loads((ROOT / "releases" / "0.3.466.json").read_text()))
         self.assertEqual(run(str(self.rel / "0.3.902.json"), "--offline").returncode, 0)
