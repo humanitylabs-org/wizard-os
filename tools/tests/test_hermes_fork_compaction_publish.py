@@ -102,7 +102,7 @@ class PublishStepTest(unittest.TestCase):
             step = re.sub(r"sleep \$\(\(i \* 5\)\)", "sleep 0", publish_step())
             env = dict(os.environ, PATH=f"{d / 'bin'}:{os.environ['PATH']}", STATE=str(d / "state"), FAIL=str(fail),
                        DIGEST=DIGEST, REV_AMD64=rev_amd64, REV_ARM64=rev_arm64, IMAGE="ghcr.io/example/hermes-agent",
-                       COMMIT=COMMIT, GITHUB_STEP_SUMMARY=str(d / "summary.md"), GITHUB_SERVER_URL="https://github.com",
+                       COMMIT=COMMIT, TAG="v0.22.7", GITHUB_STEP_SUMMARY=str(d / "summary.md"), GITHUB_SERVER_URL="https://github.com",
                        GITHUB_REPOSITORY="example/hermes-agent", GITHUB_RUN_ID="1")
             p = subprocess.run(["bash", "-e", "-c", step], cwd=work, env=env, capture_output=True, text=True)
             summary = (d / "summary.md").read_text() if (d / "summary.md").exists() else ""
@@ -114,6 +114,7 @@ class PublishStepTest(unittest.TestCase):
         self.assertIn("not found", p.stderr)
         self.assertIn(f"- digest: `{DIGEST}`", summary)
         self.assertIn(f"--digest {DIGEST}", summary)
+        self.assertIn("--fork-repo example/hermes-agent --base-tag v0.22.7", summary)
         self.assertNotIn("Traceback", p.stderr)
 
     def test_registry_that_never_answers_fails_with_a_plain_error(self):
@@ -128,6 +129,75 @@ class PublishStepTest(unittest.TestCase):
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("linux/arm64 revision", p.stdout + p.stderr)
         self.assertEqual(summary, "")
+
+
+def name_step():
+    """The `run:` block of the build job's `id: name` step (the upstream-tag guard)."""
+    text = IMAGE_YML.read_text()
+    start = text.index("      - id: name\n")
+    body = text[text.index("run: |\n", start) + len("run: |\n"):]
+    lines = []
+    for line in body.splitlines():
+        if line.strip() and not line.startswith(" " * 10):
+            break
+        lines.append(line[10:])
+    return "\n".join(lines) + "\n"
+
+
+class UpstreamTagGuardTest(unittest.TestCase):
+    """wizard-os#726: the fork builds plain upstream only; the tag read from upstream must name the commit built."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        git = lambda *a, cwd: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+        self.git = git
+        up = d / "upstream"
+        up.mkdir()
+        git("init", "-q", "-b", "main", cwd=up)
+        for n, tag in (("one", "v0.0.3"), ("two", "v0.0.4")):
+            (up / n).write_text(n)
+            git("add", n, cwd=up)
+            git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", n, cwd=up)
+            git("-c", "user.name=t", "-c", "user.email=t@t", "tag", "-a", tag, "-m", n, cwd=up)
+        self.tagged = git("rev-parse", "v0.0.4^{commit}", cwd=up)   # "two"
+        self.older = git("rev-parse", "v0.0.3^{commit}", cwd=up)    # "one"
+        self.up = up
+        self.fork = d / "fork"
+        git("clone", "-q", "--no-tags", str(up), str(self.fork), cwd=d)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_step(self, tag, commit):
+        self.git("checkout", "-q", commit, cwd=self.fork)
+        out = Path(self.tmp.name) / "out"
+        env = dict(os.environ, TAG=tag, COMMIT=commit, UPSTREAM=str(self.up), GITHUB_OUTPUT=str(out),
+                   GITHUB_REPOSITORY_OWNER="Humanitylabs-Org")
+        p = subprocess.run(["bash", "-e", "-c", name_step()], cwd=self.fork, env=env, capture_output=True, text=True)
+        return p, (out.read_text() if out.exists() else "")
+
+    def test_the_tags_own_commit_builds(self):
+        p, out = self.run_step("v0.0.4", self.tagged)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn(f"commit={self.tagged}", out)
+        self.assertIn("image=ghcr.io/humanitylabs-org/hermes-agent", out)
+
+    def test_a_commit_the_tag_does_not_name_is_refused(self):
+        p, out = self.run_step("v0.0.4", self.older)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn(f"upstream v0.0.4 is {self.tagged}, not {self.older}", p.stdout + p.stderr)
+        self.assertNotIn("image=", out)
+
+    def test_a_tag_upstream_does_not_have_is_refused(self):
+        p, _ = self.run_step("v9.9.9", self.tagged)
+        self.assertNotEqual(p.returncode, 0)
+
+    def test_no_push_trigger(self):
+        text = IMAGE_YML.read_text()
+        on = text[text.index("\non:\n"):text.index("\npermissions:")]
+        self.assertNotIn("push:", on)
+        self.assertIn("workflow_dispatch:", on)
 
 
 if __name__ == "__main__":
