@@ -99,8 +99,9 @@ def hermes_shape(rel: dict) -> list[str]:
     elif fork is not None and isinstance(rec, str) and rec.startswith("none: "):
         errs.append("hermes.test_record: a fork pin needs a real test record (docs/acceptance/... or an https link)")
     elif not isinstance(rec, str) or not (rec.startswith("none: ") and len(rec) > 12 or
-                                       re.fullmatch(r"docs/acceptance/hermes-v[\w.-]+\.md", rec)):
-        errs.append("hermes.test_record: docs/acceptance/hermes-<tag>.md, or 'none: <why>' for a carried-over pin")
+                                       re.fullmatch(r"docs/acceptance/hermes-(?:fork-)?v[\w.-]+\.md", rec)):
+        errs.append("hermes.test_record: docs/acceptance/hermes-<tag>.md (hermes-fork-<tag>.md for a fork build), "
+                    "or 'none: <why>' for a carried-over pin")
     elif not rec.startswith("none: ") and not (Path(__file__).resolve().parents[1] / rec).is_file():
         errs.append(f"hermes.test_record: {rec} does not exist")
     rb = h.get("rollback", "missing")
