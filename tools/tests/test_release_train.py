@@ -1211,18 +1211,19 @@ class PromotionProvenance(unittest.TestCase):
 class TestersAreEveryone(unittest.TestCase):
     """Miguel, 8 Dec 2026: For testers builds go to For everyone too until launch, behind one switch."""
 
-    def test_the_switch_is_off_by_default_and_env_turns_it_on(self):
+    def test_the_switch_is_on_until_launch_and_env_turns_it_off(self):
         src = (HERE.parent / "release_train.py").read_text()
-        self.assertIn('TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "0") == "1"', src)
-        for env, want in (({}, "false"), ({"WIZARD_TRAIN_TESTERS_ARE_EVERYONE": "1"}, "true")):
+        self.assertIn('TESTERS_ARE_EVERYONE = os.environ.get("WIZARD_TRAIN_TESTERS_ARE_EVERYONE", "1") != "0"', src)
+        for env, want in (({}, "true"), ({"WIZARD_TRAIN_TESTERS_ARE_EVERYONE": "0"}, "false")):
             e = {k: v for k, v in __import__("os").environ.items() if k != "WIZARD_TRAIN_TESTERS_ARE_EVERYONE"}
             done = subprocess.run([sys.executable, "-c", "import release_train as rt; print(str(rt.TESTERS_ARE_EVERYONE).lower())"],
                                   cwd=HERE.parent, env={**e, **env}, capture_output=True, text=True, check=True)
             self.assertEqual(done.stdout.strip(), want)
 
-    def test_latest_is_due_at_once_with_no_soak(self):
+    def test_latest_is_due_at_once_with_no_soak_and_no_mac_disk(self):
         with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", True), \
                 mock.patch.object(rt, "release_blockers", return_value=[]), \
+                mock.patch.object(rt, "mac_disk_for", side_effect=AssertionError("pre-launch: no disk gate")), \
                 mock.patch.object(rt, "soaked_for", side_effect=AssertionError("no soak measured")):
             due, why, hours, hf, v = rt.soak_gate("0.3.700", "0.3.702", Path("/nonexistent"))
         self.assertEqual((due, why, hours, hf, v), (True, "", None, [], "0.3.702"))
@@ -1276,8 +1277,9 @@ class MacDiskGate(unittest.TestCase):
     """Promotion disk first (Miguel, 11 Dec 2026): For everyone moves only once a Mac disk carrying that release is
     staged or public, so a fresh Mac install never updates WizardOS at first setup."""
 
-    def gate(self, staged, testers_are_everyone=True):
+    def gate(self, staged, testers_are_everyone=False):
         with mock.patch.object(rt, "TESTERS_ARE_EVERYONE", testers_are_everyone), \
+                mock.patch.object(rt, "soaked_for", return_value=100.0), \
                 mock.patch.object(rt, "release_blockers", return_value=[]), \
                 mock.patch.object(rt, "mac_disk_for", return_value=staged) as disk:
             got = rt.soak_gate("0.3.776", "0.3.780", Path("/nonexistent"))
