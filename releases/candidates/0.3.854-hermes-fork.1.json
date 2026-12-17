@@ -1,8 +1,8 @@
 {
-  "version": "0.3.852-hermes-fork.1",
-  "name": "WizardOS 0.3.852-hermes-fork.1: 0.3.852 with the Hermes fork a6d60eda2a (candidate)",
+  "version": "0.3.854-hermes-fork.1",
+  "name": "WizardOS 0.3.854-hermes-fork.1: 0.3.854 with the Hermes fork a6d60eda2a (candidate)",
   "date": "2026-12-17",
-  "about": "Candidate only (wizard-os#723, #726): 0.3.852 with Hermes built in the WizardOS fork humanitylabs-org/hermes-agent@a6d60eda2a (plain upstream v0.23.6, no Wizard edits). Not latest, not stable: Telos first, then Miguel and the testers, soak, then James's yes.",
+  "about": "Candidate only (wizard-os#723, #726): 0.3.854 with Hermes built in the WizardOS fork humanitylabs-org/hermes-agent@a6d60eda2a (plain upstream v0.23.6, no Wizard edits). Not latest, not stable: Telos first, then Miguel and the testers, soak, then James's yes.",
   "install": {
     "command": "curl -fsSL aiwizards.com/os.sh | bash",
     "agent": {
@@ -25,21 +25,21 @@
     },
     "wizard-troubleshooter": {
       "repo": "humanitylabs-org/wizard-troubleshooter",
-      "commit": "e558adeda7c32b475b11162330c4beec52e9b739",
+      "commit": "cdc4e9affb52ae13eb259d7884a1c7545953b71d",
       "branch": "main",
-      "note": "Host tooling, no image: installed by `wam troubleshooter` from exactly this commit. Official main at e558aded (release train): carries humanitylabs-org/wizard-troubleshooter#76 Recommended fix: the reply check names the provider that refused it"
+      "note": "Host tooling, no image: installed by `wam troubleshooter` from exactly this commit. Official main at cdc4e9af (release train)"
     },
     "wizard-agent-service": {
       "repo": "humanitylabs-org/wizard-agent-service",
-      "commit": "6cbb69e6dd999cc1a417ee89f0069b64d47b85a8",
+      "commit": "7a37d6ac49bfce67c50ae517c1aaaa7ce08f0b2f",
       "branch": "main",
-      "note": "Official main at 6cbb69e6 (release train)"
+      "note": "Official main at 7a37d6ac (release train)"
     },
     "wizard-ux": {
       "repo": "humanitylabs-org/wizard-ux",
-      "commit": "81d6b415f90c137288dca80b7945b3eb700a1653",
+      "commit": "2eb9c72258aa82416b56952fc9f2a4b0056a5256",
       "branch": "main",
-      "note": "Official main at 81d6b415 (release train): carries humanitylabs-org/wizard-ux#3109 Recommended fix: Chats Filter drops its Focus section (the Inbox ▾ menu picks channels and; humanitylabs-org/wizard-ux#3110 Recommended fix: Open chat from the Sent bar switches to the Messages tab on the phone"
+      "note": "Official main at 2eb9c722 (release train): carries humanitylabs-org/wizard-ux#3106 Recommended fix: a Look is the whole screen, keeps the Settings cog in place, and Settings"
     },
     "wizard-setup": {
       "repo": "humanitylabs-org/wizard-setup",
@@ -72,24 +72,24 @@
       ]
     },
     "wizard-ux": {
-      "ref": "ghcr.io/humanitylabs-org/wizard-ux:sha-81d6b415f90c137288dca80b7945b3eb700a1653",
-      "digest": "sha256:9bcea9a04b272d08d9b0e0bf68f0444ad9bebd747d9418eb531fe3c8ddaacf28",
+      "ref": "ghcr.io/humanitylabs-org/wizard-ux:sha-2eb9c72258aa82416b56952fc9f2a4b0056a5256",
+      "digest": "sha256:d0cf90b8fc1b5145b29043264b19a8a779dd92652c59d1312f827d9fa9608878",
       "built_from": "wizard-ux",
       "architectures": [
         "amd64",
         "arm64"
       ],
-      "ci_run": "https://github.com/humanitylabs-org/wizard-ux/actions/runs/50076844336"
+      "ci_run": "https://github.com/humanitylabs-org/wizard-ux/actions/runs/50126889860"
     },
     "wizard-agent-service": {
-      "ref": "ghcr.io/humanitylabs-org/wizard-agent-service:sha-6cbb69e6dd999cc1a417ee89f0069b64d47b85a8",
-      "digest": "sha256:3ba46327bc6722e03e52732edba38bdcef5662061ae5fc32544f133c48a24918",
+      "ref": "ghcr.io/humanitylabs-org/wizard-agent-service:sha-7a37d6ac49bfce67c50ae517c1aaaa7ce08f0b2f",
+      "digest": "sha256:4077730882138bf101125d9115ac581c7516cf14ba9be899e095e35120907559",
       "built_from": "wizard-agent-service",
       "architectures": [
         "amd64",
         "arm64"
       ],
-      "ci_run": "https://github.com/humanitylabs-org/wizard-agent-service/actions/runs/50049258144"
+      "ci_run": "https://github.com/humanitylabs-org/wizard-agent-service/actions/runs/50114585092"
     }
   },
   "default_apps": {
@@ -97,21 +97,21 @@
       "app": "wizard-ux",
       "repo": "humanitylabs-org/wizard-ux",
       "index_version": "0.3.0-candidate.20261012",
-      "commit": "81d6b415f90c137288dca80b7945b3eb700a1653",
+      "commit": "2eb9c72258aa82416b56952fc9f2a4b0056a5256",
       "note": "Alongside installs use the immutable official image above; index drift is informational."
     },
     "agent-service": {
       "app": "wizard-agent-service",
       "repo": "humanitylabs-org/wizard-agent-service",
       "index_version": "0.3.0-candidate.20261012",
-      "commit": "6cbb69e6dd999cc1a417ee89f0069b64d47b85a8"
+      "commit": "7a37d6ac49bfce67c50ae517c1aaaa7ce08f0b2f"
     },
     "agent": {
       "app": "hermes-agent",
       "repo": "oscarhenrycollins/hermes-agent",
-      "index_version": "0.23.6-wizard2",
+      "index_version": "0.23.6-fork1",
       "alongside": "external: host Hermes",
-      "commit": "d347a81b706fb6855e93edbfae92ab8abefe09e3"
+      "commit": "c6d55df47b3f0b7b883b9f34c5e0be27fe435682"
     },
     "ai-connection": {
       "app": "wizard-chatgpt",
@@ -209,6 +209,6 @@
       "latest"
     ]
   },
-  "notes": "Latest. Exactly 0.3.851 except Wizard UX 4c1fb2ea -> 81d6b415.",
+  "notes": "Latest. Exactly 0.3.853 except Wizard UX 81d6b415 -> 2eb9c722.",
   "channel": "candidate"
 }
