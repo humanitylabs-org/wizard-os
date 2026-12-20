@@ -207,13 +207,14 @@ the Hermes recipe (`default_apps.agent`): `releases/hermes-lock.json` pins its n
 
 ## Channels: latest and stable
 
-DECISIONS #75 (James, 21 Oct 2026). Two pointers, both mirrored to
-`wizard-app-manager/releases` beside the release JSONs:
+DECISIONS #75 (James, 21 Oct 2026), default amended by #121 (James, 20 Dec 2026). Two
+pointers, both mirrored to `wizard-app-manager/releases` beside the release JSONs:
 
-- `releases/latest` names every release as soon as it is cut. Boxes whose owner ran
-  `wam updates --channel latest` (or installs with `WIZARD_CHANNEL=latest`) follow it.
-- `releases/stable` names the newest **promoted** release. Fresh installs, every box on
-  the default channel, and every Automatic update take only this.
+- `releases/latest` names every release as soon as it is cut. Fresh installs and every
+  box whose owner never picked a channel follow it (For testers, the default since #121),
+  with no delay and no minimum release age.
+- `releases/stable` names the newest **promoted** release. Boxes whose owner ran
+  `wam updates --channel stable` (or installs with `WIZARD_CHANNEL=stable`) take only this.
 
 A release is promoted when it has been on latest for 72 hours and an upgrade from an
 older release onto it passed on a test box (Thales, or the demo box). A fix release
