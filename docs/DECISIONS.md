@@ -2,6 +2,12 @@
 
 Newest first. **Locked** = the named owners agreed. **Approved by James, confirm** = James approved; Jan and/or Miguel still to confirm.
 
+## 20 Dec 2026 — James: For testers is the default channel ([releases/README.md](../releases/README.md#channels-latest-and-stable), [wizard-os#1672](https://github.com/humanitylabs-org/wizard-os/issues/1672))
+
+| # | Decision | Status |
+|---|---|---|
+| 121 | **Every box follows For testers (`latest`) unless its owner chose For everyone (`stable`).** Amends #75 (default channel only): a fresh install and every existing box that never picked a channel follow `releases/latest`, every release as soon as it is cut, with no delay and no minimum release age, until there is a genuinely stable lane. An owner who chose For everyone keeps it, and `stable`, promotion records and the 72h soak (#75, #82) stay as they are for those boxes. Updates still install only when the owner says so or overnight (Ask me / Automatic / Off, wizard-os#1672). Revert: set the default back to `stable` in wizard-app-manager `wam/updates.py` (`DEFAULT_CHANNEL`), `wam/stock_runtipi.py` and `get.sh`. | **Approved by James, 20 Dec 2026** ("go with Miguel's suggestion", relayed by Archimedes on [wizard-os#1672](https://github.com/humanitylabs-org/wizard-os/issues/1672#issuecomment-7879072576)); asked by Miguel (refinement 5, 16 Dec 2026). |
+
 ## 30 Nov 2026 — James: the Hermes fork is plain upstream in humanitylabs-org, built by the builder ([wizard-os#726](https://github.com/humanitylabs-org/wizard-os/issues/726))
 
 | # | Decision | Status |
