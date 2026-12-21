@@ -1,5 +1,7 @@
 # Launch v1 and the tracks after it
 
+> Snapshot/history; current state is in [STATUS.md](../STATUS.md).
+
 **James, 20 Oct 2026 (logged 23 Oct).** This is the answer to "what should we be focusing on now?". Launch v1 comes first. The tracks below are the broad areas we work on once it ships. Pick work from a track only when it doesn't slow launch v1.
 
 ## Now: launch v1

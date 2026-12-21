@@ -19,14 +19,15 @@ The shared map of WizardOS: how the pieces fit, the contracts between them, and 
 
 ## Read in this order
 
-1. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): the pieces and how they connect.
-2. [`docs/DECISIONS.md`](docs/DECISIONS.md): what's locked, what's proposed.
-3. [`docs/ROLLOUT.md`](docs/ROLLOUT.md): what ships when, and what's parked.
-4. [`docs/WORK_OUTSTANDING.md`](docs/WORK_OUTSTANDING.md): open items by owner.
-5. [`docs/SYSTEM_APPS.md`](docs/SYSTEM_APPS.md): system apps, slots, and the files and transcription overlaps.
-6. [`docs/PRIVATE_BETA.md`](docs/PRIVATE_BETA.md): sharing an app with a friend before it's public.
-7. [`docs/MAC.md`](docs/MAC.md): the later Mac installer.
-8. [`docs/core-apps.md`](docs/core-apps.md): the 14 core apps for WizardOS 1.0, the three stages and the core-ready bar.
+1. [`STATUS.md`](STATUS.md): what WizardOS can do today, the current releases and the main gaps (rewritten on every For everyone release).
+2. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): the pieces and how they connect.
+3. [`docs/DECISIONS.md`](docs/DECISIONS.md): what's locked, what's proposed.
+4. [`docs/ROLLOUT.md`](docs/ROLLOUT.md): what ships when, and what's parked (history).
+5. [`docs/WORK_OUTSTANDING.md`](docs/WORK_OUTSTANDING.md): open items by owner.
+6. [`docs/SYSTEM_APPS.md`](docs/SYSTEM_APPS.md): system apps, slots, and the files and transcription overlaps.
+7. [`docs/PRIVATE_BETA.md`](docs/PRIVATE_BETA.md): sharing an app with a friend before it's public.
+8. [`docs/MAC.md`](docs/MAC.md): the later Mac installer.
+9. [`docs/core-apps.md`](docs/core-apps.md): the 14 core apps for WizardOS 1.0, the three stages and the core-ready bar.
 
 ## Contracts (`spec/`)
 

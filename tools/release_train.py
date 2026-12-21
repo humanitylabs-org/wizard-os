@@ -975,6 +975,21 @@ BLOCKER_LABEL = "release-blocker"
 SOAK_HOURS = 72          # same as promote_stable.SOAK_HOURS (DECISIONS #75); test_release_train checks they match
 
 
+def status_md(wt: Path) -> None:
+    """Rewrite STATUS.md for the new For everyone release (wizard-os#1783), committed with the promotion. Best effort:
+    a STATUS.md problem is logged and never stops a promotion."""
+    if not (wt / "tools" / "status_md.py").is_file():
+        return
+    try:
+        p = subprocess.run([sys.executable, "tools/status_md.py", "write"], cwd=wt, capture_output=True, text=True,
+                           timeout=300)
+    except (OSError, subprocess.SubprocessError) as e:
+        say(f"STATUS.md not rewritten: {e}")
+        return
+    say(f"STATUS.md: {(p.stdout or p.stderr).strip()[-300:]}" if p.returncode == 0 else
+        f"STATUS.md not rewritten ({p.returncode}): {(p.stderr or p.stdout).strip()[-300:]}")
+
+
 def release_blockers() -> list[str]:
     """Open issues labelled release-blocker anywhere in the org. Fails closed: an unreadable answer stops promotion."""
     got = gh_json(["search", "issues", "--owner", ORG, "--label", BLOCKER_LABEL, "--state", "open",
@@ -1532,11 +1547,13 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
         sh([sys.executable, "tools/promote_stable.py", "promote", V, "--from", frm, "--evidence", evidence, "--fast-track",
         "--classification", cls, "--reason", reason, "--notes", notes], cwd=wt)
     sh([sys.executable, "tools/promote_stable.py", "check"], cwd=wt)
+    status_md(wt)
     rec = json.loads((wt / "releases" / "promotions" / f"{V}.json").read_text())
     record_published(wt / "releases", f"promotions/{V}.json")
     if mode != "soaked" and rec.get("fast_track", {}).get("classification") != cls:
         raise Stop("the promotion record's classification does not match the computed one")
-    sh(["git", *IDENTITY, "-C", str(wt), "add", "releases", evidence_rel])
+    sh(["git", *IDENTITY, "-C", str(wt), "add", "releases", evidence_rel]
+       + (["STATUS.md"] if (wt / "STATUS.md").is_file() else []))
     how_rec = (f"{rec['fast_track'].get('classification')} fast-track" if isinstance(rec.get("fast_track"), dict)
                else f"soaked {SOAK_HOURS}h, no release-blocker")   # from the record, never the mode (WAM#1208)
     sh(["git", *IDENTITY, "-C", str(wt), "commit", "-qm", f"Promote {V} to stable ({how_rec}, release train)"])
