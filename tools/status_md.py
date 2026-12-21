@@ -191,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             gaps = fetch_gaps()
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
-            why = f"GitHub not read: {e}"[:160]
+            why = ("GitHub not read: " + " ".join(str(e).split()))[:160]   # one line in the note
             print(f"status_md: {why}; keeping the previous gaps", file=sys.stderr)
     text = render(a.root, now, gaps, why)
     if a.cmd == "print":
