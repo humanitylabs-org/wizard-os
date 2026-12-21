@@ -1,6 +1,6 @@
 # Owner proof: passphrase-free owner access for app pages
 
-Status: **proposed by Miguel, approved by James 5 Nov 2026** ([DECISIONS](../docs/DECISIONS.md) #106), amended by James the same day ([#107](../docs/DECISIONS.md): "the owner's device" is an enrolled Wizard device; host access is accepted only on one). Nothing here is deployed.
+Status: **proposed by Miguel, approved by James 5 Nov 2026** ([DECISIONS](../docs/DECISIONS.md) #106), amended by James the same day ([DECISIONS #107](../docs/DECISIONS.md): "the owner's device" is an enrolled Wizard device; host access is accepted only on one). Nothing here is deployed.
 Draft implementation: wizard-app-manager (owner edge, key minting, routing, checker, host-access gate and listener),
 wizard-messenger (manifest + verifier). These are implementation candidates, not an enablement statement.
 
@@ -88,7 +88,7 @@ edge socket remains. When enabled, the request checks are:
    `tailscaled.service`). Anything else gets 403 before a byte is read.
 2. **Serve identity:** `Tailscale-User-Login` (exactly one) is the box owner: the login pinned in
    `~/.wizard-os/owner-edge.json`, else the node's own user; a tagged node has no owner unless pinned.
-3. **Owner's device, not the box, not the owner's other servers** (amended, #107). `X-Forwarded-For` must not be this
+3. **Owner's device, not the box, not the owner's other servers** (amended, DECISIONS #107). `X-Forwarded-For` must not be this
    node's own tailnet address or loopback: Serve labels the node's own address with the node owner's login, so every
    program on the box would otherwise pass as the owner (same rule as `store_install.from_box`). Serve *sets* these
    headers, never appends (tailscale 1.104.2 `ipn/ipnlocal/serve.go` `addProxyForwardedHeaders`,
@@ -171,7 +171,7 @@ This is socket presence, not live-accept verification: a dead process can leave 
 The edge reads its switch at startup only; changing it to false does not stop an already-running edge. Supported
 disablement must include stopping the service (no stop/start or enablement is performed or authorized by this merge).
 
-## Host access is an owner-device action (amended, #107)
+## Host access is an owner-device action (amended, DECISIONS #107)
 
 The intended boundary is that an app asking to escape isolation is accepted by the owner on an enrolled device,
 not by an agent. **The implementation is staged, not that completed boundary.** Host-access grants are off by default:
@@ -377,7 +377,7 @@ Added in the draft PRs:
   and platform proofs, plus app-id binding, replay, legacy-domain-under-new-header refusal, both-kinds refusal,
   explicit opt-out, unchanged legacy environment, the same pinned vector.
 
-Added with the amendments (#107): wizard-app-manager `tests/test_owner_devices.py` (the enrollment rule over a
+Added with the amendments (DECISIONS #107): wizard-app-manager `tests/test_owner_devices.py` (the enrollment rule over a
 synthetic tailnet and record, fail-closed lookups, the edge refusing the owner's other server; unreadable record is
 tested at the Enrollment layer, not end-to-end),
 `tests/test_owner_proof_keys.py` (concurrent first provisions publish exactly one key; the key cache re-checks
@@ -395,7 +395,7 @@ restart-under-load browser test through the edge (`trusted_restart_browser.cjs` 
 
 ## Rollout order
 
-1. James approves this decision (#106) and the header/domain names.
+1. James approves this decision (DECISIONS #106) and the header/domain names.
 2. Merge the inert Messenger verifier after its own review. Keep the manifest opt-in deferred unless deployable
    App Managers are proved not to activate it automatically. A Store release is a separate authorized rollout.
 3. Merge the App Manager part behind `owner_proof_enabled: false` and `owner_host_access_grants: false` (both default

@@ -1,6 +1,6 @@
 # Launch v1 audits 8 and 9
 
-Implements the acceptance contract for #139 and #140, under the rollout umbrella #25.
+Implements the acceptance contract for wizard-os#139 and #140, under the rollout umbrella wizard-os#25.
 This adds host diagnostics and an isolated acceptance appliance, not a new auth surface.
 
 ## 8 — headless first contact and shareable report
@@ -62,7 +62,7 @@ recovery; the separate backup audit owns that gate). Release upgrade is in place
 the public installer with an explicit target and a post-upgrade workflow readback.
 
 Daily at 09:15 UTC, a control-plane cron submits the frozen runner to the durable
-worker and posts one sanitized receipt as a comment to #140. No new Wizard thread.
+worker and posts one sanitized receipt as a comment to wizard-os#140. No new Wizard thread.
 Failed steps and missing runs remain failures. Manual/operator intervention appends
 an immutable failure record and resets the uninterrupted observation window; it
 cannot be erased by a successful retry. The runner does not repair anything silently.
@@ -94,5 +94,5 @@ environment requires explicit --ssh-host/--ssh-port; do not guess another login'
   network path has not been created. New UI is not added; existing shell screenshots
   in two skins are journey evidence, not a claim that the harness changes appearance.
 - Initial and scheduled full clean/retained journeys, upgrade and fixture restore,
-  scheduler readback, persistent appliance location, and comments on #139/#140.
+  scheduler readback, persistent appliance location, and comments on wizard-os#139/#140.
 - CI green and fresh-box proof before merge; elapsed soak remains independently pending.

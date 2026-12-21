@@ -1,7 +1,7 @@
 # Side branches ledger
 
 Live == main: nothing runs from a side branch, and no new `integration/*`, `live/*` or `live-*` branches
-should be created (wizard-os #491). Every such branch still on `origin` gets one row here with a decision.
+should be created (wizard-os#491). Every such branch still on `origin` gets one row here with a decision.
 `tools/side_branches.py` compares this table with the branches on origin and lists what is still open
 (run `git fetch --prune origin` first).
 
@@ -21,9 +21,9 @@ written by Archimedes (`defleur-agents`) for release 0.2.2 / 0.3.17 acceptance r
 
 | Branch | Decision | Facts and notes |
 |---|---|---|
-| `integration/l4-fresh-install-0317` | undecided | last 2026-10-23, 9 commits not on main, 6 files. Head of open draft PR #94: wait until #94 is merged or closed. |
+| `integration/l4-fresh-install-0317` | undecided | last 2026-10-23, 9 commits not on main, 6 files. Head of open draft PR wizard-os#94: wait until wizard-os#94 is merged or closed. |
 | `integration/e2e-022-ai-flow` | undecided | last 2026-10-18, 31 commits not on main, 20 files. No PR. |
-| `integration/e2e-022-acceptance` | undecided | last 2026-10-17, 14 commits not on main, 11 files. PR #51 closed unmerged. Same top commits as `e2e-022-runner`. |
+| `integration/e2e-022-acceptance` | undecided | last 2026-10-17, 14 commits not on main, 11 files. PR wizard-os#51 closed unmerged. Same top commits as `e2e-022-runner`. |
 | `integration/e2e-022-runner` | undecided | last 2026-10-17, 14 commits not on main, 11 files. No PR. Same top commits as `e2e-022-acceptance`. |
 | `integration/e2e-022-ui-proof` | undecided | last 2026-10-17, 12 commits not on main, 11 files. No PR. |
 | `integration/e2e-022-alongside` | undecided | last 2026-10-17, 4 commits not on main, 4 files. No PR. |

@@ -1,12 +1,12 @@
 # Glossary
 
-The WizardOS words a newcomer meets without introduction, one plain line each. Where a word has a contract or a decision behind it, the line links there; the linked page wins if the two ever differ. Numbers like #119 are rows in [DECISIONS.md](DECISIONS.md).
+The WizardOS words a newcomer meets without introduction, one plain line each. Where a word has a contract or a decision behind it, the line links there; the linked page wins if the two ever differ. A decision is written `DECISIONS #N`, a row in [DECISIONS.md](DECISIONS.md).
 
 ## The product
 
 - **WizardOS**: a personal AI server you run by talking to it: the shell, the Agent Service, one agent and open apps, all on a machine you own ([ARCHITECTURE.md](ARCHITECTURE.md)).
-- **Wizard**: one owner's running WizardOS; the word also names the agent and the phone app, so never use it for apps ("Wizard apps" is retired, #84).
-- **Owner**: the person whose box it is; only the owner turns on anything that sends personal data off the box (#118).
+- **Wizard**: one owner's running WizardOS; the word also names the agent and the phone app, so never use it for apps ("Wizard apps" is retired, DECISIONS #84).
+- **Owner**: the person whose box it is; only the owner turns on anything that sends personal data off the box (DECISIONS #118).
 - **Box**: the machine one Wizard runs on (a Mac's Linux VM, a Mac mini, a VPS or a Wizard Box); the phone is always a client, never the box.
 - **Wizard Box**: an always-on machine made to run a Wizard, one of the places a Wizard can move to from a Mac.
 - **Host**: any machine that runs the box's Linux stack; only one host writes at a time ([HOST_HOP.md](../spec/HOST_HOP.md)).
@@ -15,8 +15,8 @@ The WizardOS words a newcomer meets without introduction, one plain line each. W
 - **Shell**: the app in the `shell` slot that draws the whole screen (orb, windows, launcher); Wizard UX is the default shell, not the only possible one ([SHELL.md](../spec/SHELL.md)).
 - **Orb**: the shell's always-present button (and Right ⌘ on a Mac) that you talk to.
 - **View**: a screen inside the shell, such as Chats, that a normal app can provide ([SKINS_AND_VIEWS.md](../spec/SKINS_AND_VIEWS.md)).
-- **Skin**: a look-and-feel package for the shell; a **palette** is one of its colour sets (#70); store skins are CSS only (#88).
-- **Nebula**: James's default built-in skin (with Grove, Tide, Ember and Signal as its palettes); a look, not an agent or a machine (#70, #88).
+- **Skin**: a look-and-feel package for the shell; a **palette** is one of its colour sets (DECISIONS #70); store skins are CSS only (DECISIONS #88).
+- **Nebula**: James's default built-in skin (with Grove, Tide, Ember and Signal as its palettes); a look, not an agent or a machine (DECISIONS #70, DECISIONS #88).
 - **Look**: a whole-window layout for the shell (`wizard.look/1`), built in or made by the owner or his agent ([AGENT_SERVICE_API.md](../spec/AGENT_SERVICE_API.md)).
 - **Sigil**: an app's icon: one glyph on one hue, claimed in `style/sigils/palette.py` ([style/ICONS.md](../style/ICONS.md)).
 - **Native bridge**: how the Android and Mac apps give the web shell hotkeys, the mic and files ([NATIVE_BRIDGE.md](../spec/NATIVE_BRIDGE.md)).
@@ -26,11 +26,11 @@ The WizardOS words a newcomer meets without introduction, one plain line each. W
 
 - **Agent**: one running agent with its own folder, chats, memory and skills; a box can run several ([spec/AGENTS.md](../spec/AGENTS.md)).
 - **Main agent**: the box's default agent, id `hermes`.
-- **Private agent**: an agent that talks only to a confidential model (Tinfoil or local), with no outside tools, sealed from every other agent (#59).
-- **Private mode**: the opt-in that moves personal-data apps to the private agent and starts new chats there (#117, [spec/AGENTS.md](../spec/AGENTS.md) section 11).
+- **Private agent**: an agent that talks only to a confidential model (Tinfoil or local), with no outside tools, sealed from every other agent (DECISIONS #59).
+- **Private mode**: the opt-in that moves personal-data apps to the private agent and starts new chats there (DECISIONS #117, [spec/AGENTS.md](../spec/AGENTS.md) section 11).
 - **Harness**: the agent program itself: Hermes today, others later ("harness", not "engine").
-- **Hermes**: the open-source agent harness from Nous Research that WizardOS runs unmodified (#120).
-- **Hermes fork**: `humanitylabs-org/hermes-agent`, which carries no code changes and exists only so each Hermes build has a recorded origin (#116, #120).
+- **Hermes**: the open-source agent harness from Nous Research that WizardOS runs unmodified (DECISIONS #120).
+- **Hermes fork**: `humanitylabs-org/hermes-agent`, which carries no code changes and exists only so each Hermes build has a recorded origin (DECISIONS #116, DECISIONS #120).
 - **Hermes lock**: `releases/hermes-lock.json`, the one Hermes version every box runs; only James moves it ([HERMES_LOCK.md](../spec/HERMES_LOCK.md)).
 - **Model provider**: where the model runs (Tinfoil, local, or a signed-in Claude or ChatGPT account); **confidential** when its operator cannot read the data.
 - **Tinfoil**: a private-inference provider whose servers run inside attested enclaves, so it cannot read your data; WizardOS only calls it through clients that verify the enclave first ([TINFOIL_CLIENTS.md](TINFOIL_CLIENTS.md)).
@@ -40,15 +40,15 @@ The WizardOS words a newcomer meets without introduction, one plain line each. W
 - **Pointer skill**: a short skill per kind of job ("short-form video → DeFleur Video") that points the agent at the app's full skill instead of copying it.
 - **MCP**: Model Context Protocol over HTTP, the one way agents use apps.
 - **Agent History**: the Agent Service's permanent copy of every agent's history, which other agents can read only through owner grants ([AGENT_STATE.md](../spec/AGENT_STATE.md)).
-- **Unified Chats**: one Chats list holding every agent's threads, private ones marked with a lock (#64).
-- **Connection Router**: the component that gives each app the models, services and agents it needs ([CONNECTION_ROUTER.md](../spec/CONNECTION_ROUTER.md), #65).
-- **Supervisor**: when James says "report this to supervisor", the worker files a report and carries on; a fresh Supervisor session in the Agent Service designs the durable fix, has it built, checks it and closes the loop. Only this is "the Supervisor" (#99).
-- **Reporter**: the one plain-words report format every scheduled task ends with, plus the Agent Service check that enforces it; a contract and a checker, not an agent (#100).
-- **Maintenance prototype**: the removed 16 Oct 2026 self-repair experiment (`wizard-supervisor`, repo archived); never call the Troubleshooter or the nightly run "the Supervisor"; the `Maintenance:` PR tier is unrelated (#101).
+- **Unified Chats**: one Chats list holding every agent's threads, private ones marked with a lock (DECISIONS #64).
+- **Connection Router**: the component that gives each app the models, services and agents it needs ([CONNECTION_ROUTER.md](../spec/CONNECTION_ROUTER.md), DECISIONS #65).
+- **Supervisor**: when James says "report this to supervisor", the worker files a report and carries on; a fresh Supervisor session in the Agent Service designs the durable fix, has it built, checks it and closes the loop. Only this is "the Supervisor" (DECISIONS #99).
+- **Reporter**: the one plain-words report format every scheduled task ends with, plus the Agent Service check that enforces it; a contract and a checker, not an agent (DECISIONS #100).
+- **Maintenance prototype**: the removed 16 Oct 2026 self-repair experiment (`wizard-supervisor`, repo archived); never call the Troubleshooter or the nightly run "the Supervisor"; the `Maintenance:` PR tier is unrelated (DECISIONS #101).
 
 ## Apps
 
-- **App**: one repo with a root `wizard.md`, a stock Runtipi package, an MCP endpoint and a skill; owners see apps as Apps, Agent apps, Agents and Connections (#84).
+- **App**: one repo with a root `wizard.md`, a stock Runtipi package, an MCP endpoint and a skill; owners see apps as Apps, Agent apps, Agents and Connections (DECISIONS #84).
 - **Agent app**: an app with no screen that only agents use (an MCP server, a connector, a skill pack).
 - **Connection**: an app that signs the box in to an outside account such as Claude, ChatGPT or Gmail ([AI_CONNECTIONS.md](../spec/AI_CONNECTIONS.md)).
 - **wizard.md**: the file at an app repo's root that describes the app to WizardOS, checked by `tools/check_wizard_md.py` ([WIZARD_MD.md](../spec/WIZARD_MD.md)).
@@ -57,8 +57,8 @@ The WizardOS words a newcomer meets without introduction, one plain line each. W
 - **Slot**: a job every Wizard needs done (shell, agent, files, transcription); any app that `provides:` the slot can fill it ([SYSTEM_APPS.md](SYSTEM_APPS.md)).
 - **System app**: a normal app (`system: true`) published as a slot's default, replaceable like any other.
 - **Core apps**: the apps WizardOS 1.0 ships with ([core-apps.md](core-apps.md)).
-- **App Manager / wam**: the Wizard layer over Runtipi on each box (repo `wizard-app-manager`, command `wam`); it installs apps, re-checks them, writes `apps.json` and runs the nightly maintenance (#91).
-- **Runtipi**: the open-source app runner that starts each app's containers; WizardOS uses a thin, reversible fork of it (#32).
+- **App Manager / wam**: the Wizard layer over Runtipi on each box (repo `wizard-app-manager`, command `wam`); it installs apps, re-checks them, writes `apps.json` and runs the nightly maintenance (DECISIONS #91).
+- **Runtipi**: the open-source app runner that starts each app's containers; WizardOS uses a thin, reversible fork of it (DECISIONS #32).
 - **App Index**: the shared app catalog at apps.aiwizards.com (repo `wizard-app-index`); publishers push to it and it crawls the `wizard-app` topic.
 - **Store**: the screen where owners browse the App Index and install apps.
 - **Troubleshooter**: the app that repairs a broken Wizard (repo `wizard-troubleshooter`) and may add the `hotfix` label.
@@ -68,7 +68,7 @@ The WizardOS words a newcomer meets without introduction, one plain line each. W
 
 ## Switches and releases
 
-- **Switch**: an off-by-default control that keeps a feature off until it is decided; a change ships with no switch unless it is experimental, a preference or sends personal data (#119, [APP_SWITCHES.md](APP_SWITCHES.md)).
+- **Switch**: an off-by-default control that keeps a feature off until it is decided; a change ships with no switch unless it is experimental, a preference or sends personal data (DECISIONS #119, [APP_SWITCHES.md](APP_SWITCHES.md)).
 - **Shell tweak**: a switch inside the shell, named `<author>/<id>` (for example `wizard/private-mode`) and listed in wizard-ux `web/tweaks/catalog.json`.
 - **App switch**: a switch inside one app, named `<app id>:<switch id>` and served at the app's `/api/switches` (`wizard.app-switches/1`).
 - **Try new features**: the shell screen (Appearance › Try new features) where an owner turns switches on for himself; the Tracker's **Try it** flips the same switches.
@@ -76,7 +76,7 @@ The WizardOS words a newcomer meets without introduction, one plain line each. W
 - **For testers / For everyone**: the two release channels (ids `latest` and `stable`); every merge reaches For testers within minutes, and a good tester build is promoted to For everyone about every three days ([RELEASE_AUTOMATION.md](RELEASE_AUTOMATION.md)).
 - **Release train**: the automation that cuts For testers releases from merges and promotes them to For everyone.
 - **release-blocker**: an issue label, in any org repo, that stops the next release from reaching For everyone until it is removed or closed.
-- **Developer mode**: a box that follows a named branch or fork instead of a channel, used as a test bench (#97).
+- **Developer mode**: a box that follows a named branch or fork instead of a channel, used as a test bench (DECISIONS #97).
 
 ## How the team builds
 
@@ -87,7 +87,7 @@ The WizardOS words a newcomer meets without introduction, one plain line each. W
 - **Receipt**: the tester's comment on an issue saying Passed, Did not pass, or could not be tried here.
 - **Show-and-tell**: the one human step: the decider says yes or no to a finished feature behind its switch; the Tracker calls it "Final approval".
 - **Tracker**: the WizardOS Tracker web page (repo `wizardos-tracker`) that shows goals, bugs and features, where each one is, and the show-and-tell cards.
-- **Cutover (of merge rights)**: the one permission change after which only the builder can merge, for people and every other agent (#108-#111, #113).
+- **Cutover (of merge rights)**: the one permission change after which only the builder can merge, for people and every other agent (DECISIONS #108-#111, DECISIONS #113).
 - **Tier**: the kind label every pull request carries (Recommended fix, Strong suggestion, Opinionated, Maintenance); see the team rules in [AGENTS.md](../AGENTS.md).
 - **PR pipeline board**: the org project board that shows where every pull request is, synced by `tools/pr_board.py`.
 - **Wizard Dev Council**: the 9 Oct 2026 meeting of James, Jan and Miguel that agreed this architecture.

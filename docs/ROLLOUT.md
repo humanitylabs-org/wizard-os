@@ -7,11 +7,11 @@
 
 > **Current focus (23 Oct 2026):** launch v1 and the post-launch tracks live in [TRACKS.md](TRACKS.md). The dated sections below are history.
 
-## App-owned model consistency (16 Oct, approved; #63)
+## App-owned model consistency (16 Oct, approved; DECISIONS #63)
 
 Every installation uses each app's packaged AI model/workflow unless its owner explicitly approves a scoped override. Archimedes owns the [shared contract](../spec/APP_WORKFLOWS.md) and Wisdom's first implementation repair. Done when the package contains its actual prompt/model, changed orchestrator defaults preserve that route, missing/mismatched models stop, and the requested rewrite preserves reading history. The builder documentation mirror remains subject to App Manager owner review; other apps need their own execution evidence.
 
-## Receives voice input (15 Oct, approved; #62)
+## Receives voice input (15 Oct, approved; DECISIONS #62)
 
 Archimedes owns the [shell-independent contract](../spec/VOICE_INPUT.md), Wizard UX receiver/capture UX and Manager, Video Editor and Search adapters. App-owned results do not create automatic success Chats. Implementation/live acceptance is in progress; the App Manager checker/metadata/builder mirror goes through Miguel/Oscar review.
 
@@ -51,13 +51,13 @@ Owner: whoever finishes their piece first runs it. Evidence goes in the PR.
 
 - ⏳ **One files root, one transcription slot.** Resolve both collisions ([SYSTEM_APPS.md](SYSTEM_APPS.md)). Owners: Jan (Agent Service attachments), Miguel (Transcriber → slot).
 - 🔨 **Meeting Recorder and Reader become wizard.md apps.** Owner: Archimedes. Reader ✅: installable app, package merged in [reader#1](https://github.com/humanitylabs-org/reader/pull/1) (`eee4eff`, 21 Oct) and clean-VM acceptance recorded in [WORK_OUTSTANDING](WORK_OUTSTANDING.md#apps-anyone). Meeting Recorder still open: the public repo [wizard-recorder](https://github.com/humanitylabs-org/wizard-recorder) carries `wizard.md` 0.2.0 (`88d96a0`, 7 Nov), but it is not installable yet. It is not in the app index (live index search for `mizel`, `recorder` and `meeting`, 7 Nov 22:10 UTC, found nothing), and its image workflow on `main` failed at the GHCR push on 7 Nov (run 42379195421). Done when the index lists it and `wam install` pulls its image.
-- ✅ **Style tokens + `wizard-app-builder` skill** land in this repo. Owner: Archimedes. Landed: `style/` merged in [wizard-os#36](https://github.com/humanitylabs-org/wizard-os/pull/36) (`1a43b0c`, 15 Oct) and the skill was at `system-skills/wizard-app-builder/SKILL.md` (folded into [`wizard-builder`](https://github.com/humanitylabs-org/wizard-app-manager/tree/main/system-skills/wizard-builder) on 20 Nov, wizard-os#760); the App Manager builder takes the same snapshot ([wizard-app-manager#32](https://github.com/humanitylabs-org/wizard-app-manager/pull/32), merged 15 Oct). Still open: James approving the style. No DECISIONS row records that review (#52–#53 approve Appearance v1; #33 locks sigils).
+- ✅ **Style tokens + `wizard-app-builder` skill** land in this repo. Owner: Archimedes. Landed: `style/` merged in [wizard-os#36](https://github.com/humanitylabs-org/wizard-os/pull/36) (`1a43b0c`, 15 Oct) and the skill was at `system-skills/wizard-app-builder/SKILL.md` (folded into [`wizard-builder`](https://github.com/humanitylabs-org/wizard-app-manager/tree/main/system-skills/wizard-builder) on 20 Nov, wizard-os#760); the App Manager builder takes the same snapshot ([wizard-app-manager#32](https://github.com/humanitylabs-org/wizard-app-manager/pull/32), merged 15 Oct). Still open: James approving the style. No DECISIONS row records that review (DECISIONS #52–#53 approve Appearance v1; DECISIONS #33 locks sigils).
 - ⏳ **Credentials test**: two harnesses sharing one ChatGPT OAuth token on one box. Result → `docs/CREDENTIALS.md` + the break-glass kit. Owners: Miguel + Oscar, write-up Archimedes.
 - ✅ **First release file**: which version of each repo goes together. Owner: Jan. Done: `releases/<version>.json` on `main` (0.3.7 to 0.3.12) with `releases/stable`.
 
 ## Weeks 3–4: shell customization
 
-- 🔨 **Shell slot, theme file, overlay folder, customize skill** ([spec/SHELL.md](../spec/SHELL.md)). Owners: James + Archimedes. Customize skill ✅ ([wizard-ux#574](https://github.com/humanitylabs-org/wizard-ux/pull/574), merged 29 Oct). The theme file, skins and My skin (which replaced the overlay folder, #73) are tracked in [WORK_OUTSTANDING](WORK_OUTSTANDING.md#shell-customization-james--archimedes-later-specshellmd). Done when a theme and an overlay survive a shell update.
+- 🔨 **Shell slot, theme file, overlay folder, customize skill** ([spec/SHELL.md](../spec/SHELL.md)). Owners: James + Archimedes. Customize skill ✅ ([wizard-ux#574](https://github.com/humanitylabs-org/wizard-ux/pull/574), merged 29 Oct). The theme file, skins and My skin (which replaced the overlay folder, DECISIONS #73) are tracked in [WORK_OUTSTANDING](WORK_OUTSTANDING.md#shell-customization-james--archimedes-later-specshellmd). Done when a theme and an overlay survive a shell update.
 
 ## Later: Mac installer (after the components work together)
 
@@ -90,7 +90,7 @@ Why bother: a GitHub topic is public and unsigned, so anyone can tag a repo (`wi
 | Stage | Unparks when | What changes | Owner |
 |---|---|---|---|
 | 1. GitHub only | now, until the v0.2 contracts go public | Apps use the approved `wizard-app` topic (on Nostr, the same `wizard-app` hashtag). Keep the catalog fetcher pluggable. The Nostr source exists in `wam` behind a flag (off). | Miguel |
-| 2. Dual-publish | **Wizard ID ships** in the Wizard phone app (`ai.wizards.os`) ([spec/WIZARD_ID.md](../spec/WIZARD_ID.md), #39) | Publisher identity is Nostr from here on (#38): `wizard.md` names `publisher: npub1…`, and publishing an app posts a NIP-34 announcement signed on the publisher's phone, with its `clone` URL still on GitHub. The index and `wam` read both sources, list the same repo once, and credit an app to an npub only when both sides match (`wizard.md` names the key, and the key signs an announcement for that repo and its first commit). The store shows publisher profiles. Humanity Labs signs the official list. | Archimedes (Wizard ID, publish tooling), Miguel (index, App Manager), James + Archimedes (store) |
+| 2. Dual-publish | **Wizard ID ships** in the Wizard phone app (`ai.wizards.os`) ([spec/WIZARD_ID.md](../spec/WIZARD_ID.md), DECISIONS #39) | Publisher identity is Nostr from here on (DECISIONS #38): `wizard.md` names `publisher: npub1…`, and publishing an app posts a NIP-34 announcement signed on the publisher's phone, with its `clone` URL still on GitHub. The index and `wam` read both sources, list the same repo once, and credit an app to an npub only when both sides match (`wizard.md` names the key, and the key signs an announcement for that repo and its first commit). The store shows publisher profiles. Humanity Labs signs the official list. | Archimedes (Wizard ID, publish tooling), Miguel (index, App Manager), James + Archimedes (store) |
 | 3. Nostr primary | **first outside developer or ~20 apps** (same trigger as monetization) | Nostr announcements and signed lists become the main catalog. The Apps screen shows verified publishers and the apps friends use. GitHub topic search stays as a fallback. | Miguel + James (Apps screen) |
 | 4. Multi-host | **GitHub actually hurts**: a takedown, rate limits, private-repo cost, or developers who won't use it | Apps add a GRASP clone URL beside GitHub's (`relay.ngit.dev`, `gitnostr.com`, or our own). GitHub becomes one copy of several. | App authors; we run one GRASP host |
 

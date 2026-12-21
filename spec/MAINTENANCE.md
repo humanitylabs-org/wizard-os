@@ -12,7 +12,7 @@ All steps share one maintenance lease, one owner-visible history and one Health 
 | Step | Owner | State |
 |---|---|---|
 | OS security patches | `wam maintain` → `os_patch` | slice 1 (this spec) |
-| Backups: catch up a missed one, report whether the last one succeeded and was read back | `wam backup` (wizard-app-manager #61) keeps its own schedule and lock | slice 2 |
+| Backups: catch up a missed one, report whether the last one succeeded and was read back | `wam backup` (wizard-app-manager#61) keeps its own schedule and lock | slice 2 |
 | The owner's Automatic WizardOS update (stable, promoted releases), only when quiet | `wam updates` (`apply_if_auto`) | slice 3: replaces the separate 03:30 timer |
 | Hermes and app updates | `wam hermes update`, `wam app update` | stay explicit for now |
 | Repair | Troubleshooter guardian (report-only until the owner turns repairs on) | unchanged |

@@ -19,8 +19,8 @@ Use will show whether these really are separate agents, or skills and spaces ins
 
 - **Template vs agent package.** An agent package ([AGENT_STATE.md](AGENT_STATE.md), "Packages") is one agent's whole folder, with its memory, history and sign-ins. It's for backups and moving a box. A template is the shareable subset of that folder: soul, skills, settings recommendations and an empty memory layout. It never carries memory entries, sessions, notes, `.env`, credentials or sign-ins.
 - **Template vs a `type: agent` app.** In [WIZARD_MD.md](WIZARD_MD.md), a `type: agent` app ships a runnable harness (compose files plus MCP). A template ships no runtime. It installs onto a harness the box already runs, through the Agent Service's existing create API (preset, model, permissions), so a new agent costs no extra download and follows the box's harness updates.
-- **Splitting, the template-shaped way** ([AGENT_SPLIT.md](AGENT_SPLIT.md), #95). A split proposal can start from a template's soul and skills instead of writing them from scratch. Publishing a template from an agent you already have is a split diff with every personal item removed, approved by the owner.
-- **Privacy.** A template from a private agent is published only as exact copies the owner approves item by item (#59). A template can recommend the Private preset, and installing it still goes through the normal private-agent setup.
+- **Splitting, the template-shaped way** ([AGENT_SPLIT.md](AGENT_SPLIT.md), DECISIONS #95). A split proposal can start from a template's soul and skills instead of writing them from scratch. Publishing a template from an agent you already have is a split diff with every personal item removed, approved by the owner.
+- **Privacy.** A template from a private agent is published only as exact copies the owner approves item by item (DECISIONS #59). A template can recommend the Private preset, and installing it still goes through the normal private-agent setup.
 
 ## Rough shape (to settle when built)
 
@@ -33,15 +33,15 @@ socrates/
   memory-layout.md     # empty structure, e.g. learner profile or positions ledger headings
 ```
 
-It should be published and found the same way as apps and skins, under the publisher's Wizard ID, through lists people choose to follow (#38, #83).
+It should be published and found the same way as apps and skins, under the publisher's Wizard ID, through lists people choose to follow (DECISIONS #38, #83).
 
 ## Choosing one without a setup question
 
-Onboarding doesn't ask what Wizard is for. Instead, the box notices a pattern as it's used (for example, many study sessions on one subject) and the main agent offers once: "want a tutor agent for this?" That offer runs as a split proposal from a template, and the owner approves it under #95. A template can also be installed by hand from the Agents shelf.
+Onboarding doesn't ask what Wizard is for. Instead, the box notices a pattern as it's used (for example, many study sessions on one subject) and the main agent offers once: "want a tutor agent for this?" That offer runs as a split proposal from a template, and the owner approves it under DECISIONS #95. A template can also be installed by hand from the Agents shelf.
 
 ## Open questions
 
-- **How many agents?** #95 recommends at most three, and adding a fourth means retiring or merging one. That's advice; the Agent Service doesn't enforce any limit. It exists because each extra agent splits memory and leaves the owner deciding who to ask. James asked on 24 Oct whether this should be a hard limit. This idea assumes it stays advice and that templates install like any other agent.
+- **How many agents?** DECISIONS #95 recommends at most three, and adding a fourth means retiring or merging one. That's advice; the Agent Service doesn't enforce any limit. It exists because each extra agent splits memory and leaves the owner deciding who to ask. James asked on 24 Oct whether this should be a hard limit. This idea assumes it stays advice and that templates install like any other agent.
 - How narrow should a template's skills be before they work better as system skills every agent can read?
 - Which fields go in `template.md` versus the existing create API's `preset` and `model`?
 - Does a template that supports both Hermes and Pi need a separate skill set per harness? Skills are written for one harness's tools (AGENT_STATE §2).

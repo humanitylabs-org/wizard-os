@@ -4,7 +4,7 @@ Implementation proposal for review; no release or live configuration change is a
 
 ## Existing behaviour
 
-App Manager #305 added an independent app-update mode (`auto` by default, `ask` saved in
+wizard-app-manager#305 added an independent app-update mode (`auto` by default, `ask` saved in
 `app-updates.json`), nightly updates, per-app holds, verification and rollback. WizardOS
 updates have a separate mode. The shell currently exposes only that system-release mode;
 choosing Ask me there does not turn app updates off.
@@ -75,7 +75,7 @@ own package or supported custom view, not edits inside a disposable container.
 - Phone and desktop show both scopes; two skins retain their appearance and state. Browser
   acceptance boots the real shells on the configured worker, not the control-plane host.
   James already ordered preserving Miguel's explicit skin overrides and My skin, including
-  transparency: base defaults only; do not reask or force opacity on those layers (#703/#658).
+  transparency: base defaults only; do not reask or force opacity on those layers (wizard-ux#703/#658).
 
 Reuse:
 - settings: EXTEND WosUpdates through WosSettings.register.

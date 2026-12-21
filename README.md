@@ -46,13 +46,13 @@ Each entry's status is the one written in the spec itself: proposed, approved or
 - [`APP_WAKE.md`](spec/APP_WAKE.md) · **approved (on for everyone, wizard-os#634)**: an installed app wakes the owner's agent with a small typed event through the box (`wizard.app-wake/1`, on for everyone).
 - [`APP_ACTIONS.md`](spec/APP_ACTIONS.md) · **approved (on for everyone in the shell, wizard-ux#1463)**: an app's proposed action (a draft, a reply, an event) as a card in chat with Approve, Edit and Open in app (`wizard.app-actions/1`, on in the shell).
 - [`AGENT_BRIDGE.md`](spec/AGENT_BRIDGE.md) · **proposed (Archimedes, 11 Oct 2026, DECISIONS #40)**: how every agent on a box gets the installed apps as tools, the WizardOS kernel text and app skills; install alongside an existing Hermes (proposed).
-- [`DISK_ENCRYPTION.md`](spec/DISK_ENCRYPTION.md) · **approved (James, 7 Nov 2026, DECISIONS #112)**: owner data on LUKS2 sealed to the box's TPM 2.0 chip (PCR 7), a one-time recovery key, status lines and per-platform behaviour (#112).
+- [`DISK_ENCRYPTION.md`](spec/DISK_ENCRYPTION.md) · **approved (James, 7 Nov 2026, DECISIONS #112)**: owner data on LUKS2 sealed to the box's TPM 2.0 chip (PCR 7), a one-time recovery key, status lines and per-platform behaviour (DECISIONS #112).
 - [`HOST_HOP.md`](spec/HOST_HOP.md) · **approved (James, 27 Oct 2026)**: Machines roles (main, standby, helper), moving a Wizard to another machine, and the client Wizards list (proposed).
 - [`CONNECTORS.md`](spec/CONNECTORS.md) · **direction approved (James, 15 Oct 2026), contract proposed**: account custody, Contains private data labels, preferred privacy-model routing and prompt-injection containment (direction approved, contract proposed); [YouTube Music + simulated-chat MVP and release gates](docs/CONNECTORS_MVP.md).
 - [`WIZARD_CLI.md`](spec/WIZARD_CLI.md) · **proposed (no approval recorded; shipped in `tools/wizard`)**: the generic `wizard` CLI (`apps list`, `tools`, `call`) for people and scripts; `--json` output and exit codes.
 - [`SHELL.md`](spec/SHELL.md) · **proposed (James, 10 Oct 2026)**: the shell slot (Wizard UX as the system front end) and how owners customize it without forking (proposed).
 - [`PAGES.md`](spec/PAGES.md) · **proposed (James, 10 Oct 2026, DECISIONS #35)**: pages, the agent-made reports, dashboards and shared docs that live in Files and need no container (proposed).
-- [`BOX_STATE.md`](spec/BOX_STATE.md) · **proposed (draft inventory, wizard-os#425)**: where a box keeps state and what backup and restore do with each place (draft inventory, #425).
+- [`BOX_STATE.md`](spec/BOX_STATE.md) · **proposed (draft inventory, wizard-os#425)**: where a box keeps state and what backup and restore do with each place (draft inventory, wizard-os#425).
 
 ## Tools
 

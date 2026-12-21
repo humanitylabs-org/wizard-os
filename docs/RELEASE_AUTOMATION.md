@@ -1,7 +1,7 @@
 # For testers / For everyone: release automation (proposal)
 
 Status: **proposed** (Miguel + James agreed the model, Nov 2026). Amends DECISIONS #75 (72h soak, manual
-promotion) and #96 clause 4 for release mirrors once approved. Nothing here runs before the PR is merged and the
+promotion) and DECISIONS #96 clause 4 for release mirrors once approved. Nothing here runs before the PR is merged and the
 owner step below is done.
 
 ## Model
@@ -12,11 +12,11 @@ owner step below is done.
 | For everyone | `stable` | the newest For testers release once it has been latest for 72h with no open `release-blocker` |
 
 - Updates are always automatic on both channels (wizard-app-manager#465; the nightly
-  `wam updates --apply-if-auto` follows the box's channel since #464, Refs #458).
+  `wam updates --apply-if-auto` follows the box's channel since wizard-app-manager#464, Refs wizard-app-manager#458).
 - New work ships on for everyone, with no switch, unless it needs one (DECISIONS #119: (a) `experimental`, (b)
   `preference`, (c) `personal-data`). A switch that is kept ships off by default. Testers turn it on in Settings ›
   Appearance › Try new features or with the WizardOS Tracker app's Try it (same state; wizard-app-manager#466 owner-only same-origin
-  route); on For everyone they stay off and can't be flipped (wizard-ux#1144 + #466).
+  route); on For everyone they stay off and can't be flipped (wizard-ux#1144 + wizard-app-manager#466).
 - To stop a release reaching everyone: open (or label) any org issue `release-blocker`. The promoter holds until
   every such issue is closed, and says so in its report.
 
@@ -90,7 +90,7 @@ owner step below is done.
    - **Promote:** a latest that carries a hotfix PR not yet in stable moves after **24h** instead of 72h; after
      **0h** when the hotfix issue is also labelled `breaking` or the PR closes a `release-blocker` issue. Any open
      `release-blocker` still holds it, and the installed upgrade test still runs first. With soak by cut age (on
-     by default, #416) latest is cut about every 30 min and is never 24h old itself, so the lane promotes the
+     by default, wizard-os#416) latest is cut about every 30 min and is never 24h old itself, so the lane promotes the
      newest release cut onto latest 24h+ ago that already carries the hotfix (the `--check` line names it). The promotion record uses
      `promote_stable.py promote --fast-track` with a `Hotfix lane (wizard-os#434): ...` reason, so
      `promote_stable.py check` (and its mirrored copy) is unchanged.
@@ -152,7 +152,7 @@ There is no second token. Without the organization copy the components' `release
 dispatch (it never fails a component's CI), and merges reach For testers by the daily sweep instead of within
 minutes.
 
-## Proposed DECISIONS entry (amends #75 and #96)
+## Proposed DECISIONS entry (amends DECISIONS #75 and #96)
 
 > **Nov 2026 — Miguel + James: For testers / For everyone.** Channels are shown as For testers (`latest`) and For
 > everyone (`stable`). Every component merge to main (Wizard UX, Agent Service, App Manager) that publishes is cut
@@ -161,7 +161,7 @@ minutes.
 > current stable passes. Updates are always automatic. Feature switches live in Settings (For testers only) and the
 > WizardOS Tracker app, and only work on For testers. The Recommended-fix fast-track (`release_train.py run`,
 > DECISIONS #93 owner rule) stays. Release mirror PRs into wizard-app-manager merge on the automated
-> `release-mirror/byte-identical` check instead of a per-cut non-author review (#96 clause 4 amended for mirrors
+> `release-mirror/byte-identical` check instead of a per-cut non-author review (DECISIONS #96 clause 4 amended for mirrors
 > only: their content is already reviewed in wizard-os, and the check proves the bytes are the same).
 
 ## Not decided here

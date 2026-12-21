@@ -1,6 +1,6 @@
 # Agents: more than one agent on a box
 
-**Status: MVP contract, approved by James 14 Oct 2026** (DECISIONS #43, #48, #58, #59 approved; #54, #60 proposed; #64 Unified Chats approved by James 18 Oct 2026). Builds on [AGENT_STATE.md](AGENT_STATE.md) (one folder per agent, the agent adapter) and the permissions draft ([PERMISSIONS.md](PERMISSIONS.md), PR #6). The Agent Service implements this contract; the **Agents** app is its front end.
+**Status: MVP contract, approved by James 14 Oct 2026** (DECISIONS #43, #48, #58, #59 approved; DECISIONS #54, #60 proposed; DECISIONS #64 Unified Chats approved by James 18 Oct 2026). Builds on [AGENT_STATE.md](AGENT_STATE.md) (one folder per agent, the agent adapter) and the permissions draft ([PERMISSIONS.md](PERMISSIONS.md), PR wizard-os#6). The Agent Service implements this contract; the **Agents** app is its front end.
 
 A box runs more than one agent. The first extra one is a **Private** agent: stock Hermes in its own container, talking only to a confidential model (Tinfoil GLM 5.3), with no outside tools. Its chats, memory and session history stay in its own folder. The main agent (the host Hermes, `hermes`) cannot see them.
 
@@ -12,13 +12,13 @@ A box runs more than one agent. The first extra one is a **Private** agent: stoc
 | **Harness** | The agent program: `hermes` today; Pi, Claude Code later. (Not "engine".) |
 | **Model provider** | Where the model runs: `tinfoil`, `local`, or an AI Accounts provider (`anthropic`, `openai-codex`, ...). A provider is **confidential** when the model runs locally or inside an attested enclave (Tinfoil). |
 | **Permissions** | What the agent may use. Set by a **preset**, then adjusted: outside tools, files, apps, agent apps, other agents. |
-| **App** | An installed app with a window (may also have MCP tools). Listed in `apps.json`. Owners never see the old name "Wizard app" (#84). |
+| **App** | An installed app with a window (may also have MCP tools). Listed in `apps.json`. Owners never see the old name "Wizard app" (DECISIONS #84). |
 | **Agent app** | A tool or connector only an agent uses (MCP server, connector, skill pack). No window. |
 | **Outside tools** | Harness toolsets that send content off the box: web, search, browser, x_search, image_gen, video_gen, tts, vision, video, delegation, connections, homeassistant, spotify. |
 
 Apps are apps and agents are agents: agents live in their own **Agents** system app (Home tile / "Your system"), never in the Apps list or the Store. Each agent has its own chats; a persistent indicator (sigil, colour, label, lock when private) shows which agent is open. "Workspace" as a grouping and naming layer is a later UX decision: the data model has no workspace object yet, and nothing here prevents adding one.
 
-## 1. Agent folder (#43)
+## 1. Agent folder (DECISIONS #43)
 
 `<wizard-os home>/agents/<id>/` (`~/.wizard-os/agents/<id>/` alongside; `${ROOT_FOLDER_HOST}/app-data/wizard-os/agents/<id>/` on a stock box).
 
@@ -57,7 +57,7 @@ agents/<id>/
 - `model.allowed_models`: the only models a run in this agent's threads may use. `fallback: false` means the harness has no fallback provider.
 - `permissions.files`: `none` | `own` (only `home/`) | `shared-read` | `shared-write` (the box's user files root).
 - `permissions.outside_tools`: the outside toolsets this agent may use; every other outside toolset is disabled in the harness config.
-- `permissions.wizard_apps` / `agent_apps`: app ids from `apps.json` (apps with a window; the field keeps its old name) and agent-app ids. Stored here and enforced by the gateway. They are not app-to-app grants: [PERMISSIONS.md](PERMISSIONS.md) (#76) covers app → app calls only, and the Apps screen shows both side by side.
+- `permissions.wizard_apps` / `agent_apps`: app ids from `apps.json` (apps with a window; the field keeps its old name) and agent-app ids. Stored here and enforced by the gateway. They are not app-to-app grants: [PERMISSIONS.md](PERMISSIONS.md) (DECISIONS #76) covers app → app calls only, and the Apps screen shows both side by side.
 - `permissions.other_agents`: `none` | `titles` | `search` | `read`. Defaults to `read` for new standard agents and the main agent, `none` for private agents. Existing stored levels stay unchanged. This is what *this* agent may read of shared standard agents, on demand, never injected (AGENT_STATE section 4).
 - `permissions.shared_with_agents`: boolean; defaults true for standard agents, false for private agents, including older records without the field. False silos this source from all readers, even explicit grants (`409 check: "agent.not_shared"`). Independent of its own `other_agents`. Private agents cannot set true (`409 check: "agent.private_sealed"`).
 - `notes_dir`: optional owner-visible notes folder relative to the harness home, for example `wiki`. Absent means no notes exposed. The gateway permits only safe bounded files under the source home, never secrets or dotfiles.
@@ -71,7 +71,7 @@ agents/<id>/
 | `private` | none | `own` | none | confidential provider only (`tinfoil`, `local`), `fallback: false` |
 | `standard` | harness defaults | `shared-write` | owner's choice | any provider; fallback allowed |
 
-Apps column at install (#58, revised 23 Oct 2026): a new app starts on the main agent only; an app tagged `privacy: private` starts on private agents only. Every other box starts unticked. With private first on (section 10, #115) a new app starts on the default private agent instead, and the standard agent starts unticked.
+Apps column at install (DECISIONS #58, revised 23 Oct 2026): a new app starts on the main agent only; an app tagged `privacy: private` starts on private agents only. Every other box starts unticked. With private first on (section 10, DECISIONS #115) a new app starts on the default private agent instead, and the standard agent starts unticked.
 
 A preset sets the starting values; the owner adjusts any field afterwards. `preset` keeps the name it was created with.
 
@@ -80,7 +80,7 @@ A preset sets the starting values; the owner adjusts any field afterwards. `pres
 - Image: stock Hermes, the Runtipi package shape of `wizard-app-store/apps/hermes-agent` (`ghcr.io/humanitylabs-org/hermes-agent`), installed as Runtipi app `agent-<id>` through the App Manager's install path (local candidate package, same container-safety check, `apps.json` write).
 - `home/` bind-mounted at `/opt/data`. The Agent Service seeds `home/config.yaml` and `home/.env` before first start (the image never overwrites them) and rewrites the managed keys on permission changes.
 - API server on, with its own key (`API_SERVER_KEY` = `runtime.key`), listening on the app network and on `127.0.0.1:<port>`.
-- Confidential model: **being replaced** by provider apps and an in-seal client, see [PRIVATE_PROVIDERS.md](PRIVATE_PROVIDERS.md) (#66). Current build: a **Tinfoil attestation proxy sidecar** (`ghcr.io/tinfoilsh/tinfoil-proxy`) in the same compose; Hermes uses `http://tinfoil-proxy:3301/v1` as a custom provider. The provider key sits only in the agent's own `home/.env`.
+- Confidential model: **being replaced** by provider apps and an in-seal client, see [PRIVATE_PROVIDERS.md](PRIVATE_PROVIDERS.md) (DECISIONS #66). Current build: a **Tinfoil attestation proxy sidecar** (`ghcr.io/tinfoilsh/tinfoil-proxy`) in the same compose; Hermes uses `http://tinfoil-proxy:3301/v1` as a custom provider. The provider key sits only in the agent's own `home/.env`.
 - The Agent Service never gets the Docker socket. It asks the runtime driver (App Manager endpoint or a host helper) to install/start/stop `agent-<id>`.
 
 ## 3. Agent Service API
@@ -118,24 +118,24 @@ All under `/wizard/v1`, same access rules as the rest of the Service (owner acce
 
 A recording app (the Meeting Recorder, or any app that turns recordings into recaps) is an app with an agent binding (section 7). Its recaps go to the bound agent as assistant-only messages in that agent's own session store (no inference). Existing recaps are not migrated; moving or exporting them out of an agent happens only when the owner asks that agent to.
 
-## 5. Which agents can use an app (#58)
+## 5. Which agents can use an app (DECISIONS #58)
 
 Installing an app shows one tick box per agent: **"Which agents can use *App*?"** A new app starts ticked for the main agent only; every other agent starts unticked and the owner ticks it (James, 23 Oct 2026: "the user should have to enable things manually").
 
 **Optional private tag.** An app's `wizard.md` may say `privacy: private` (James, 23 Oct 2026: "Rather than each app needing to declare itself, let's just make an optional one that tags it as private"). Untagged apps are standard. The tag is separate from the personal-data label (`personal_data:`, [WIZARD_MD.md](WIZARD_MD.md#personal-data)): an app can hold personal data and still start on the main agent; only `privacy: private` changes which agents start with it. A private app starts ticked for private agents only, never the main agent, and every new private agent gets it. Apps installed before the tag that provide `meeting-transcripts`, `meeting-recording` or `transcript-redaction` (Mizel, Airlock) count as private. `GET /wizard/v1/apps/<id>/agents` reports `privacy` and, for a private app, `needs_private_agent`. When no private agent exists, the install sheet says the app is meant to be privacy first and offers **Set up private agent** (the Agents app's New agent flow with Private chosen) or **Choose an agent** (this tick list); ticking a non-private agent is the owner's choice and the sheet says what it reveals. The owner's choice is written to each agent's `permissions.wizard_apps` / `agent_apps`, and the gateway serves an agent only the apps on its list. Either side can change it later: the app's settings sheet lists agents, the agent's page lists apps. An app never joins an agent without the owner's tick, so installing more apps never widens a private agent.
 
-**Private first (#115, behind `wizard/private-first-setup`).** With the switch on, the defaults above flip: every new app, tagged or not, starts ticked for the box's default private agent (section 10) and unticked for the standard agent. Ticking the standard agent stays the owner's choice, and the sheet says what it reveals.
+**Private first (DECISIONS #115, behind `wizard/private-first-setup`).** With the switch on, the defaults above flip: every new app, tagged or not, starts ticked for the box's default private agent (section 10) and unticked for the standard agent. Ticking the standard agent stays the owner's choice, and the sheet says what it reveals.
 
 Apps that produce work for an agent also show **"Sends its work to: [agent]"** (the app → agent binding). That decides where the app's output lands; it gives the app no right to run the agent or read its history.
 
-## 6. Private agents are sealed (#59)
+## 6. Private agents are sealed (DECISIONS #59)
 
 - `shared_with_agents` is always false, even in forged stored records. No other agent, standard or private, can read a private agent's chats, memory, skills or files. The Agent Service rejects any `agent-data` grant whose source is a private agent (`409 check: "agent.private_sealed"`), and Agent History does not index private agents for other readers.
 - Sharing goes outward only, as a copy: the owner asks the private agent to share something; it shows the exact item and its destination (another agent's thread, or Files); it publishes only after the owner approves that item. The destination receives a copy; it never gets a way back in. Each publish is logged (item, destination, time, no content in the log).
 - Moving to a new harness works the same way: the private agent publishes what the owner approves into the new agent.
 - On an alongside box the main Hermes runs on the host and can reach the files under `~/.wizard-os/agents/`. The wall is complete once the main agent also runs in its own container; until then the Agent Service, the gateway and Agent History enforce it.
 
-## 7. App → agent binding (#60, proposed)
+## 7. App → agent binding (DECISIONS #60, proposed)
 
 Some apps produce work for an agent: recording recaps, reports, automation results. Each such app routes through exactly one agent, chosen by the owner, like an automation's destination.
 
@@ -180,9 +180,9 @@ No entry = the main agent (`hermes`). A fresh box therefore routes every app to 
 
 **Where it shows.** An agent's page lists "Apps that send work here" (`Agent.bound_apps`). An app's info/settings sheet, and the System and Agents views, show **"Sends its work to: [agent ▾]"** (`Binding`), editable with PUT. Which agents can use an app (section 7) is separate: a binding only says where an app's deliveries go; it grants the app nothing else and gives the agent no new app.
 
-## 8. Unified Chats (#64, approved by James 18 Oct 2026)
+## 8. Unified Chats (DECISIONS #64, approved by James 18 Oct 2026)
 
-**Unified Chats: the owner's Chats lists all agents' threads with privacy markers; the model picker routes new chats to the agent owning the chosen model; #59 sealing applies to agents, not the owner's own Chats.**
+**Unified Chats: the owner's Chats lists all agents' threads with privacy markers; the model picker routes new chats to the agent owning the chosen model; DECISIONS #59 sealing applies to agents, not the owner's own Chats.**
 
 - **One list.** The owner's main Chats reads the main agent's list and every other agent's list (`agent=<id>`) through the owner-authenticated Agent Service and merges them by recency (Ready, unread and sections work the same for every thread). A private agent's thread carries a lock / **Private** marker in the list and in its header. Opening one reads it with `agent=<id>`; replies, model changes and runs name the agent. The seal still refuses an id-only read of a private thread (409 `check: "agent.private_sealed"`), and the operator surface never reaches a non-main agent.
 - **Routing by model.** The picker shows the main agent's models and a **Private** group listing each private agent's `allowed_models`. The owning agent is chosen by provider confidentiality: a model on a confidential provider (`tinfoil`, `local`) belongs to the box's private agent whose `allowed_models` includes it; several match → the oldest (`created_at`, then `id`). A new chat on such a model is created on and pinned to that agent. The client names the agent; the Agent Service applies the same rule to a new session or first run that names none. A thread already on the main agent is never moved by a model choice.
@@ -199,9 +199,9 @@ No entry = the main agent (`hermes`). A fresh box therefore routes every app to 
 - Private content search remains in the private agent's own store. Owner-authenticated Chats searches name `agent=<id>` explicitly, show the lock, and open with the same agent. No private index, excerpts or messages are copied into the standard agent. Returning from a result preserves the results/list and the shell stays open.
 - Read receipts are owner-only server-side state, qualified by agent and session, shared by phone and desktop. They contain activity timestamps and counts, never transcript text or transcript-derived hashes (private fingerprints use a constant sentinel); private marks remain invisible to other agents. Old device-local receipts migrate without overriding newer server marks.
 - Owner-only private-thread deletion names the agent explicitly and deletes through its Hermes API. The same route is unavailable to agent/operator callers; absent threads return 404. Hidden test chats may be cleaned up by exact id without reading their content.
-- Sealing (#59), unified Chats/picker routing (#64), the Agents app and separate Private workspace remain unchanged. A deployment may ship compatible UX first; unavailable backend capabilities must not be advertised as working.
+- Sealing (DECISIONS #59), unified Chats/picker routing (DECISIONS #64), the Agents app and separate Private workspace remain unchanged. A deployment may ship compatible UX first; unavailable backend capabilities must not be advertised as working.
 
-## 10. Private first: new installs start private (#115, approved by James 18 Nov 2026)
+## 10. Private first: new installs start private (DECISIONS #115, approved by James 18 Nov 2026)
 
 **Fresh-install default off for launch** (James, 25 Nov 2026, DECISIONS #117): a fresh WizardOS starts standard first (section 11). This section is the mechanism that Set up private AI runs; it is not what a fresh box does on its own. The switch below stays off by default.
 
@@ -217,9 +217,9 @@ With the switch on:
 
 The pieces are built in the repos that own them, each `Refs wizard-os#676`: the Agent Service ([wizard-agent-service#545](https://github.com/humanitylabs-org/wizard-agent-service/issues/545): first-run private agent, standard agent on provider connect, attach protection, the switch reader), Wizard UX ([wizard-ux#1549](https://github.com/humanitylabs-org/wizard-ux/issues/1549): Welcome's Connect your AI and the catalog entry), the provider images ([wizard-app-store#77](https://github.com/humanitylabs-org/wizard-app-store/issues/77): `adopt_as_agent_default`, Tinfoil connect) and the App Manager ([wizard-app-manager#759](https://github.com/humanitylabs-org/wizard-app-manager/issues/759): passing `WIZARD_PRIVATE_FIRST` from the installer).
 
-## 11. Private mode as an opt-in (#117, James 25 Nov 2026)
+## 11. Private mode as an opt-in (DECISIONS #117, James 25 Nov 2026)
 
-WizardOS launches **standard first**: a fresh box starts with a standard agent (the main Hermes, `hermes`) on the owner's Claude or ChatGPT subscription, and private mode is something the owner turns on. Section 10's mechanism stays and is what turning it on runs; its fresh-install default is off (DECISIONS #117 amends #115). The seal (section 6, #59), the Private group in the model picker (section 8, #64) and one-way read grants (#81, section 9) are unchanged. Tracked in [wizard-os#930](https://github.com/humanitylabs-org/wizard-os/issues/930); the idea's lead item is [wizard-ux#1800](https://github.com/humanitylabs-org/wizard-ux/issues/1800).
+WizardOS launches **standard first**: a fresh box starts with a standard agent (the main Hermes, `hermes`) on the owner's Claude or ChatGPT subscription, and private mode is something the owner turns on. Section 10's mechanism stays and is what turning it on runs; its fresh-install default is off (DECISIONS #117 amends DECISIONS #115). The seal (section 6, DECISIONS #59), the Private group in the model picker (section 8, DECISIONS #64) and one-way read grants (DECISIONS #81, section 9) are unchanged. Tracked in [wizard-os#930](https://github.com/humanitylabs-org/wizard-os/issues/930); the idea's lead item is [wizard-ux#1800](https://github.com/humanitylabs-org/wizard-ux/issues/1800).
 
 **Launch default.** With no switches set, Welcome's **Connect your AI** offers Sign in with Claude and Sign in with ChatGPT, both attached to the standard agent, and Skip for now. Continue never waits for a private agent, so a first reply needs no Tinfoil account. Fresh Macs start the same way ([try-wizard#171](https://github.com/humanitylabs-org/try-wizard/issues/171)). Every app starts on the standard agent under section 5's defaults.
 
@@ -241,15 +241,15 @@ All four open one switch-over sheet.
 1. **Sign in** to private AI: Tinfoil, through the Tinfoil app's own sign-in.
 2. **Create the private agent** through section 10's path: `private` preset, confidential provider, `fallback: false`, sealed. An existing private agent is reused, never doubled. The standard agent and its Claude or ChatGPT are untouched.
 3. **Privacy check moves**: every installed app that holds personal data, which agent uses it and whose servers that model runs on ("Mail → main agent → Anthropic"), personal-data apps pre-ticked to move. A moved app leaves the standard agent's list and joins the private agent's (section 5), its "Sends its work to" binding (section 7) points at the private agent, and the scheduled jobs that run on it move too. The app's own logins (Gmail and the like) are untouched; nothing is reconnected. The Claude and ChatGPT connection apps never move.
-4. **Bring your context along** (on by default): one-way read of the standard agent's chats and memory (section 9, #81). Nothing flows back.
+4. **Bring your context along** (on by default): one-way read of the standard agent's chats and memory (section 9, DECISIONS #81). Nothing flows back.
 5. **Main chat**: "Start new chats on private AI" (on by default) makes the private agent the default agent; voice follows. The sheet says plainly that private AI is a bit less capable than Claude for hard problems and that any chat can still pick Claude.
 6. **Done**: what moved, plus one honest sentence: what Claude or ChatGPT already saw stays in the standard agent's memory and chats and in that company's records, with links to both for deleting. Cleaning that up for the owner is phase 2 and not specified here.
 
-**Undo.** Turning private mode off puts every moved app, binding and schedule back as it was, removes the read access, and makes the standard agent the default again. The private agent and its history are kept, sealed (#59), never merged into the standard agent. Deleting the private agent stays a separate, explicit action.
+**Undo.** Turning private mode off puts every moved app, binding and schedule back as it was, removes the read access, and makes the standard agent the default again. The private agent and its history are kept, sealed (DECISIONS #59), never merged into the standard agent. Deleting the private agent stays a separate, explicit action.
 
 **"Personal data" is declared by the app, never hard-coded.** An app holds personal data when its `wizard.md` says `privacy: private` (section 5) or, for a connector, it carries the "Contains private data" designation; it may add a short line of what it reads ("reads your email") for the install-sheet card. An app with no declaration counts as not personal. No list of apps lives in the shell or the Agent Service; the default apps declare it themselves ([wizard-os#929](https://github.com/humanitylabs-org/wizard-os/issues/929)).
 
-**No extra router for Tinfoil.** The private agent reaches Tinfoil through the Tinfoil app's relay (#66, [PRIVATE_PROVIDERS.md](PRIVATE_PROVIDERS.md)); launch uses **Tinfoil directly**, and a Wizard-branded private plan can plug into the same slot later. The orb's router below is the existing one, not a new component.
+**No extra router for Tinfoil.** The private agent reaches Tinfoil through the Tinfoil app's relay (DECISIONS #66, [PRIVATE_PROVIDERS.md](PRIVATE_PROVIDERS.md)); launch uses **Tinfoil directly**, and a Wizard-branded private plan can plug into the same slot later. The orb's router below is the existing one, not a new component.
 
 **Routing once private mode is on.** Two separate additions, each decided on its own issue (James, 25 Nov 2026):
 - **Orb agent choice** (on for everyone, switch `wizard/private-routing` removed; [wizard-agent-service#629](https://github.com/humanitylabs-org/wizard-agent-service/issues/629), shell half [wizard-ux#1804](https://github.com/humanitylabs-org/wizard-ux/issues/1804); `POST /wizard/v1/route` in [AGENT_SERVICE_API.md](AGENT_SERVICE_API.md)). A spoken agent or model name goes straight to that agent with the owner's exact words (no relay); otherwise a personal-data request goes to the private agent (the private router can only move a request toward private); otherwise the thread in front; otherwise the default agent. The router model is used only when it is private; with none, rules decide. Likewise on for everyone, private alerts reach the phone with no text, and Daily and the sweep belong to the private agent ([wizard-agent-service#631](https://github.com/humanitylabs-org/wizard-agent-service/issues/631)).
@@ -260,8 +260,8 @@ All four open one switch-over sheet.
 ## Deferred (James, 14 Oct; brought back when due)
 
 - Whether apps that can run an agent get their own unticked warning line at install. Due before apps from other publishers are installable.
-- Whether network isolation between apps (PR #6 layer 1, `WIZARD_APP_ISOLATION`) is required for the stable release. Due before any box installs another person's app.
+- Whether network isolation between apps (PR wizard-os#6 layer 1, `WIZARD_APP_ISOLATION`) is required for the stable release. Due before any box installs another person's app.
 
 ## Not in this spec
 
-Agent History session retrieval (#45/#102), the Wizard scheduler (#47), workspace objects, container hardening of the main Hermes, export/move UI.
+Agent History session retrieval (DECISIONS #45/#102), the Wizard scheduler (DECISIONS #47), workspace objects, container hardening of the main Hermes, export/move UI.

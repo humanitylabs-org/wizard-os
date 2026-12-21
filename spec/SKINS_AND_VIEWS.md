@@ -1,6 +1,6 @@
 # Skins, palettes and swappable views
 
-**Status: approved by James (21 Oct 2026, after a skins discussion with Miguel), #70–#73. Chats views run in-document (§3, option B). Slice 1 is live.** Extends [APPEARANCE.md](APPEARANCE.md) and [SHELL.md](SHELL.md). Folds in the unmerged views proposal (`proposal/app-standard-views-layout`, `spec/VIEWS.md`) and the planned overlay folder (SHELL.md layer 4).
+**Status: approved by James (21 Oct 2026, after a skins discussion with Miguel), DECISIONS #70–#73. Chats views run in-document (§3, option B). Slice 1 is live.** Extends [APPEARANCE.md](APPEARANCE.md) and [SHELL.md](SHELL.md). Folds in the unmerged views proposal (`proposal/app-standard-views-layout`, `spec/VIEWS.md`) and the planned overlay folder (SHELL.md layer 4).
 
 ## The problem
 
@@ -196,5 +196,5 @@ Unchanged from the views proposal and already built in the App Manager (`wam vie
 | 1 | Settings shows skins with their colours underneath | Archimedes | `wizard-ux` | The picker shows Wizard and Mizel as two skins. Switching skins restores the last palette. Saved choices load unchanged. Live on James's Wizard |
 | 2 | My skin folder with optional `skin.js` | Archimedes | `wizard-ux`, `wizard-agent-service` | An agent adds a gesture through `Skins/My skin/skin.js`. A broken script switches off and names the file |
 | 3 | Chats as a swappable view in a `chats` slot | Archimedes (extraction); Miguel forks it whenever he likes | `wizard-ux`, `wizard-app-manager` | Two Chats are installed. Each opens on its own desk on the same threads. The slot choice decides which one the dock opens |
-| 4 | Skins recommend views (live 21 Oct 2026, wizard-ux #272) | Archimedes | `wizard-ux` | Picking Mizel offers Mizel Chats. Declining leaves the slot unchanged |
+| 4 | Skins recommend views (live 21 Oct 2026, wizard-ux#272) | Archimedes | `wizard-ux` | Picking Mizel offers Mizel Chats. Declining leaves the slot unchanged |
 | 5 | The shell opens owner-customised app screens | Archimedes | `wizard-ux`, `wizard-agent-service` | A `wam views` own version opens from the launcher. Revert brings the original back |
