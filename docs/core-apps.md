@@ -1,5 +1,7 @@
 # Core apps
 
+> Snapshot/history; current state is in [STATUS.md](../STATUS.md).
+
 Miguel's direction, 20 Nov 2026 (wizard-os#763): **WizardOS 1.0 is a private agent on Tinfoil plus 14 solid everyday
 apps.** This page is the one bar every builder task and every person works to. When an issue touches a core app, judge
 it against the core-ready bar below.

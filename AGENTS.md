@@ -1,10 +1,16 @@
 # Agents working on wizard-os
 
+## Only explaining or evaluating WizardOS?
+
+Read [`README.md`](README.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), `STATUS.md` (what works today, [wizard-os#1783](https://github.com/humanitylabs-org/wizard-os/issues/1783)) and the glossary ([`docs/GLOSSARY.md`](docs/GLOSSARY.md)); everything below is the team's build process.
+
+## Building on WizardOS
+
 This repo is the shared map of WizardOS: architecture, decisions, contracts (`spec/`), style, and the checker for apps. It holds no runtime code. Read the team rules below before you start. This file is also their canonical copy.
 
 ## This repo
 
-1. Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before you propose any structure. A locked decision wins over your preference. To change one, open a PR that names the decision it reverses (see "When a change needs a decision" below).
+1. Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before you propose any structure. A word you don't know (box, slot, shell, pointer skill, For testers, show-and-tell, the agent and bot accounts) is in [`docs/GLOSSARY.md`](docs/GLOSSARY.md). A locked decision wins over your preference. To change one, open a PR that names the decision it reverses (see "When a change needs a decision" below).
 2. Find your component in the repo table in `README.md`, and stay inside its contracts in `spec/`. If a contract has to change, open the `spec/` PR first and name in it whose decision is needed.
 3. Building an app?
    - Copy `wizard-app-manager/templates/hello-wizard`.
@@ -59,11 +65,7 @@ James and Miguel's 7 and 9 Nov 2026 calls are the source of truth for this secti
 
 ## Shared names
 
-Use these names one way, in chat, PRs and docs (DECISIONS #99-101, James, 25 Oct 2026):
-
-- **Supervisor**: when James says "report this to supervisor", the worker files a report and carries on; a fresh Supervisor session in the Agent Service designs the durable fix, has it built, checks it and closes the loop. Only this is "the Supervisor".
-- **Reporter**: the one plain-words report format every scheduled task ends with, plus the Agent Service check that enforces it. A contract and a checker, not an agent.
-- **Maintenance prototype** (removed 25 Oct 2026): the 16 Oct self-repair experiment (`wizard-supervisor` package, repo archived). Troubleshooter does repair and the App Manager's nightly maintenance run does upkeep. Never call either "the Supervisor". The `Maintenance:` PR tier below is unrelated.
+Use the names in [`docs/GLOSSARY.md`](docs/GLOSSARY.md) one way, in chat, PRs and docs. Supervisor, Reporter and Maintenance prototype are fixed by DECISIONS #99-101 (James, 25 Oct 2026): only the fresh Agent Service session James asks for with "report this to supervisor" is "the Supervisor"; their full definitions are in the glossary.
 
 ## Portable machine configuration
 

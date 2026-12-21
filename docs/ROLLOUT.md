@@ -1,5 +1,7 @@
 # WizardOS rollout
 
+> Snapshot/history; current state is in [STATUS.md](../STATUS.md).
+
 **9 Oct 2026.** What ships when, from the Dev Council and James's follow-up decisions. Each line has an owner and a "done when". Status: ✅ done · 🔨 in progress · ⏳ next · 💤 parked.
 
 

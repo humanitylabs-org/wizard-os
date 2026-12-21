@@ -102,6 +102,6 @@ All hosts run the same Linux stack: Runtipi, the App Manager, the Agent Service,
 
 ## Not in this document
 
-- The deeper agent-service contract: see `WIZARD_AGENT_SERVICE_ARCHITECTURE.md` in James's context repo; the parts that matter here will move into `spec/AGENT_SERVICE_API.md`.
+- The deeper agent-service contract: see [`spec/AGENT_SERVICE_API.md`](../spec/AGENT_SERVICE_API.md).
 - Networking: Tailscale-compatible private network, with Headscale/DERP run by AI Wizards as the default.
 - The appliance OS (Debian + Rugix).
