@@ -11,7 +11,7 @@ Tag memory/facts by area, for example `[area: building]`. A later split becomes 
 ## Split: propose, approve, apply
 
 1. The owner says “split X out” in chat or the Agents app. Do not create or move state yet.
-2. The splitting agent proposes a diff: the new SOUL, always-loaded memory (entries moved, kept, or needed by both), skills to move/copy, a summary of relevant history, model/fallback, tools and permissions. Label copies and source attribution. Explain any private/silo boundary; a private source may publish only exact owner-approved copies under #59.
+2. The splitting agent proposes a diff: the new SOUL, always-loaded memory (entries moved, kept, or needed by both), skills to move/copy, a summary of relevant history, model/fallback, tools and permissions. Label copies and source attribution. Explain any private/silo boundary; a private source may publish only exact owner-approved copies under DECISIONS #59.
 3. Ask the owner to approve that exact diff. Changed proposals need fresh approval. Full old transcripts stay with the original, readable through Agent History under `other_agents` and its seals.
 4. On approval, Agent Service creates the new agent through the existing create API and its container/permissions path. Apply only the approved state. Verify new state before removing moved entries from the original. Each agent writes its own memory/skills/notes; lifecycle coordination does not grant cross-agent write tools.
 5. Remove approved moved entries from the original. Put a one-line pointer to the other in both agents. Keep the approved diff and completion checkpoint so a partial failure resumes without duplicate moves. Verify both sides; never silently delete transcripts.

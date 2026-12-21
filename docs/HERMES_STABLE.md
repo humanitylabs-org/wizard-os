@@ -1,6 +1,6 @@
 # Wizard stable: which Hermes version every Wizard box runs
 
-**Status:** direction approved by James on 21 Oct 2026 (DECISIONS #74); on 15 Nov 2026 James decided that WizardOS maintains its own Hermes fork and Hermes never updates automatically (DECISIONS #116, which replaces #74's "never a fork"). The details below are a proposal by Archimedes.
+**Status:** direction approved by James on 21 Oct 2026 (DECISIONS #74); on 15 Nov 2026 James decided that WizardOS maintains its own Hermes fork and Hermes never updates automatically (DECISIONS #116, which replaces DECISIONS #74's "never a fork"). The details below are a proposal by Archimedes.
 **Owner:** Archimedes. The `hermes-agent` app repo owner reviews the image change in step 5.
 
 **Shared lock implementation:** [contract](../spec/HERMES_LOCK.md) and
@@ -42,14 +42,14 @@ Every final release newer than the September pin was checked. **P** below means 
 | Final tag | Seven full days public (UTC) | Exact reason not eligible now |
 |---|---|---|
 | v0.22.7 | 10 Nov 2026 21:53:16 | Too young; P. No version-search hits yet does not clear unversioned reports. |
-| v0.22.6 | 9 Nov 2026 17:18:36 | Too young; P; exact-tag session-resume failure report #148581 remains open. |
-| v0.22.5 | 30 Oct 2026 05:28:45 | P; gateway report #143478 and compaction-input report #144449 need adjudication. |
-| v0.22.4 | 28 Oct 2026 18:49:24 | P; migration/resume report #143150 and mixed native/third-party session-write report #143818 need adjudication. |
-| v0.22.3 | 28 Oct 2026 12:21:11 | P; exact-release gateway-startup report #142579 needs adjudication. |
-| v0.22.2 | 22 Oct 2026 08:21:32 | P; Docker/s6 gateway-status report #139799 and pending-reply report #141438 need adjudication. |
-| v0.22.1 | 21 Oct 2026 23:59:24 | P; exact-release ACP session start/resume report #138949 needs adjudication. |
-| v0.22.0 | 21 Oct 2026 03:21:46 | P; compaction report #139538 has unresolved incident-version/causality questions. |
-| v0.21.7 | 19 Oct 2026 05:53:41 | Final Docker manifest returns HTTP 404; desktop transcript-tail report #138454 also needs adjudication. |
+| v0.22.6 | 9 Nov 2026 17:18:36 | Too young; P; exact-tag session-resume failure report NousResearch/hermes-agent#148581 remains open. |
+| v0.22.5 | 30 Oct 2026 05:28:45 | P; gateway report NousResearch/hermes-agent#143478 and compaction-input report NousResearch/hermes-agent#144449 need adjudication. |
+| v0.22.4 | 28 Oct 2026 18:49:24 | P; migration/resume report NousResearch/hermes-agent#143150 and mixed native/third-party session-write report NousResearch/hermes-agent#143818 need adjudication. |
+| v0.22.3 | 28 Oct 2026 12:21:11 | P; exact-release gateway-startup report NousResearch/hermes-agent#142579 needs adjudication. |
+| v0.22.2 | 22 Oct 2026 08:21:32 | P; Docker/s6 gateway-status report NousResearch/hermes-agent#139799 and pending-reply report NousResearch/hermes-agent#141438 need adjudication. |
+| v0.22.1 | 21 Oct 2026 23:59:24 | P; exact-release ACP session start/resume report NousResearch/hermes-agent#138949 needs adjudication. |
+| v0.22.0 | 21 Oct 2026 03:21:46 | P; compaction report NousResearch/hermes-agent#139538 has unresolved incident-version/causality questions. |
+| v0.21.7 | 19 Oct 2026 05:53:41 | Final Docker manifest returns HTTP 404; desktop transcript-tail report NousResearch/hermes-agent#138454 also needs adjudication. |
 | v0.21.6 | 15 Oct 2026 11:51:57 | P; the unchanged image digest also has a previously proven runtime/tag mismatch ([22 Oct record](acceptance/hermes-v0.21.6.md)). |
 
 **Next age gate:** v0.22.6 reaches seven days on **9 Nov 2026 at 17:18:36 UTC**; v0.22.7 follows on **10 Nov at 21:53:16 UTC**. These are earliest age-only reconsideration dates, not bookings or promised eligibility. Already-aged finals could be reconsidered sooner only after upstream publishes verifiable matching image provenance and relevant reports are resolved or shown inapplicable; neither has a known date. No scheduled run was created or changed.

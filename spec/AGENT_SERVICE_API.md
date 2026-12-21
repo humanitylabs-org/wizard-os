@@ -8,10 +8,10 @@ Evidence for every statement here:
 
 | Repo | Ref | Commit |
 |---|---|---|
-| `humanitylabs-org/wizard-agent-service` | `main` (release 0.2.0, PR #9) | `f772b830ec4f3ba1faff885f8a66914b6010f062` |
+| `humanitylabs-org/wizard-agent-service` | `main` (release 0.2.0, PR wizard-agent-service#9) | `f772b830ec4f3ba1faff885f8a66914b6010f062` |
 | `humanitylabs-org/wizard-ux` | `daily` | `88661246ebf29bd862264490199536a2cfbc8ba7` |
 | `humanitylabs-org/wizard-os` | `main` | `031cff5e886c54f1121d426246e611bb907fd141` |
-| `humanitylabs-org/wizard-agent-service` | PR #7 `feature/apps-views-routes` (draft) | `2d22e8770a5fb5e0879a2cecf02dffa1524a547a` (proposed only) |
+| `humanitylabs-org/wizard-agent-service` | PR wizard-agent-service#7 `feature/apps-views-routes` (draft) | `2d22e8770a5fb5e0879a2cecf02dffa1524a547a` (proposed only) |
 
 Handlers live in `server/service.mjs` (`createWizardServer`), the Hermes allowlist in `isAllowedProxyRequest`, settings and bootstrap in `server/wizard-os-settings.mjs`, the MCP gateway in `server/agent-bridge.mjs`. Two tools keep this file honest (see [Verifying the contract](#verifying-the-contract)): `tools/check_api_contract.py` maps every request in the Wizard UX source onto the route table below, and `tools/api_contract_probe.mjs` exercises every served route against an isolated service.
 
@@ -22,7 +22,7 @@ Handlers live in `server/service.mjs` (`createWizardServer`), the Hermes allowli
 - **Passthrough (`/wizard/hermes/...`):** the Hermes API (`/api/sessions...`, `/v1/runs...`) behind a fixed allowlist. The allowlist (paths, methods, query keys, limits) and the Wizard projections listed below are v1. The rest of each body is whatever Hermes returns and moves with Hermes, so front ends read it defensively (`run.run_id || run.id`, `p.data || p.messages || p.items`), as the UX already does. The agent adapter call set (spec/AGENT_BRIDGE.md, DECISIONS #48) is what a second harness must serve underneath.
 - **Discovery:** `GET /wizard/v1/bootstrap` returns `bootstrap: 1`, `api: "wizard-agent-service/1"`, `capabilities` and `endpoints`. Front ends take the apps, sessions, runs, transcribe, route, upload, uploads and shares addresses from `endpoints` and switch features off from `capabilities`. A shell that cannot reach bootstrap falls back to the pre-bootstrap aliases (class `compat`).
 
-## Phone Setup (companion implementation: wizard-agent-service #24)
+## Phone Setup (companion implementation: wizard-agent-service#24)
 
 The five `/wizard/v1/setup*` routes below are the [Phone Setup](PHONE_SETUP.md) contract.
 `GET /wizard/v1/setup` returns `first_run`; `POST /wizard/v1/setup/seen` consumes that first-run flag.
@@ -328,12 +328,12 @@ Server-sent events. While queued: `event: run.queued`, then a comment every 15 s
 ### `POST /wizard/hermes/v1/runs/{id}/stop`
 No body. A queued run is cancelled locally: `202` with the queued shape and `status:"cancelled"`. An admitted run: Hermes's `202 {"accepted":true}`.
 
-## Schedules (decision #47; companion wizard-agent-service #81)
+## Schedules (DECISIONS #47; companion wizard-agent-service#81)
 
 These additive endpoints are `proposed` until the companion service PR lands;
 promote the four route-table rows to `stable` with that merge. Approval of the
 single-scheduler architecture does not itself enable a timer or migrate a live
-installation. Settings → Schedules is the proposed caller (wizard-ux #293).
+installation. Settings → Schedules is the proposed caller (wizard-ux#293).
 
 All endpoints use the existing owner/service principal and configured Access
 checks; secondary-agent credentials cannot manage schedules. Bodies are JSON,
@@ -547,7 +547,7 @@ Found while documenting. Each is today's behaviour, recorded rather than changed
 
 - **D1. The client's `instructions` are dropped.** The UX sends `instructions` on `POST …/v1/runs` (which view the owner was looking at, for review and voice: `web/live.js` `send`/`reply`, `web/app.js`, `web/device.js`, `web/outbox.js`). The service's `directBody` overwrites `instructions` with its own run instructions and kernel, so Hermes never receives the client's text. Keeping clients out of the per-run system prompt may be intended; the UX code assumes the opposite. The probe asserts today's behaviour, so either fix shows up as a contract change: the service appends the client text (with a size cap), or the UX moves that context into `input`.
 - **D2. Voice status before bootstrap.** Without bootstrap the UX derives the status address from the alias `api/transcribe` and asks for `/wizard-os-home/api/status`, which nothing serves (`404`), so the voice indicator reads "unavailable" on a pre-bootstrap service. Route table class `gap`.
-- **D3. App Manager views are not shipped.** wizard-agent-service PR #7 (draft, staged only) adds `GET /wizard/v1/wizard-apps` and a read-only App Index proxy `GET /wizard/v1/index/{search,tags,apps/<owner>/<repo>}` for the My Apps, App Store and Resources views. They are class `proposed`: not on `main`, not deployed, not part of v1. They move to `stable` in the PR that merges them, together with this file.
+- **D3. App Manager views are not shipped.** wizard-agent-service#7 (draft, staged only) adds `GET /wizard/v1/wizard-apps` and a read-only App Index proxy `GET /wizard/v1/index/{search,tags,apps/<owner>/<repo>}` for the My Apps, App Store and Resources views. They are class `proposed`: not on `main`, not deployed, not part of v1. They move to `stable` in the PR that merges them, together with this file.
 - **D4. Helm and Wizard Inbox routes.** `filings`, `attention/{id}/retry|dismiss`, `files/invite` and `voice/recovery-receipt` only work on James's box (Helm, Wizard Inbox). On a WizardOS box they return errors or empty lists. They stay in v1 so the daily shell keeps working; a WizardOS front end must treat them as optional.
 - **D5. `/wizard/` is still the legacy page.** The Wizard UX entry point is `/wizard-os-home/`, while thread links (`chatUrl`, notifications) point at `/wizard/?session=…`.
 - **D6. Share delivery uses the model the thread already has.** A share has no model picker, so its run carries no `model`/`provider`: a new thread runs on the agent's default model and an existing thread keeps its own. A client send carries the picker's route with `require_model_lock`.

@@ -6,7 +6,7 @@ Owners make skins with their agent, keep several of them, publish one with their
 
 ## Words
 
-- **Default:** the built-in look. Nebula, plus the built-ins still in the shell until they move to the Store (#88). Not editable.
+- **Default:** the built-in look. Nebula, plus the built-ins still in the shell until they move to the Store (DECISIONS #88). Not editable.
 - **My skins:** the owner's own skins, one folder each in Files. One of them (or none) is active and is layered on top of the Default.
 - **Store:** skins other people published, read from relays through the Agent Service.
 
@@ -92,16 +92,16 @@ Addressable (`d` = slug), so republishing replaces the previous version on relay
 }
 ```
 
-**Store skins are CSS only** (#88). `skin.js` never leaves the box: pack refuses nothing but simply doesn't include it, and "Add to my skins" never writes one.
+**Store skins are CSS only** (DECISIONS #88). `skin.js` never leaves the box: pack refuses nothing but simply doesn't include it, and "Add to my skins" never writes one.
 
 ## Curation (NIP-51)
 
-The **AI Wizards curator key** (pubkey `9f6deaf1a019f9393e3a044f873e508b1ac6cfa093db77ba21e70c811ee1f127`; same identity #83's signed lists should use) publishes two kind `30004` sets:
+The **AI Wizards curator key** (pubkey `9f6deaf1a019f9393e3a044f873e508b1ac6cfa093db77ba21e70c811ee1f127`; same identity DECISIONS #83's signed lists should use) publishes two kind `30004` sets:
 
 - `d = wizard-skins-featured`: `a` tags of featured skins, in order.
 - `d = wizard-skins-blocked`: `a` tags (or `p` tags for a whole author) hidden in every client.
 
-The curator pubkey is pinned in the Agent Service config (`WIZARD_SKINS_CURATOR`, with a built-in default). Reports are **public** NIP-56 kind `1984` events addressed to the listing (`a`, `p`, `["report", <reason>]`), published to the AI Wizards relay. Nostr has no private reports: anyone reading that relay can see them. So a report carries only a fixed NIP-56 reason (`nudity`, `malware`, `profanity`, `illegal`, `spam`, `impersonation`, `other`) and no free text, and it is signed by the box's upload key, never the owner's Wizard ID (#94), so it does not name the reporter. The curator reads the reports on that relay and decides what goes in the Blocked set.
+The curator pubkey is pinned in the Agent Service config (`WIZARD_SKINS_CURATOR`, with a built-in default). Reports are **public** NIP-56 kind `1984` events addressed to the listing (`a`, `p`, `["report", <reason>]`), published to the AI Wizards relay. Nostr has no private reports: anyone reading that relay can see them. So a report carries only a fixed NIP-56 reason (`nudity`, `malware`, `profanity`, `illegal`, `spam`, `impersonation`, `other`) and no free text, and it is signed by the box's upload key, never the owner's Wizard ID (DECISIONS #94), so it does not name the reporter. The curator reads the reports on that relay and decides what goes in the Blocked set.
 
 Store order: featured (in set order), then by `updated_at` descending. Each card shows name, author name and photo, npub head…tail, first published, last updated, and fork count (listings whose `fork` tag points at it).
 
@@ -110,7 +110,7 @@ Store order: featured (in set order), then by `updated_at` descending. Each card
 - **REUSE/EXTEND, not NEW:** `relay.aiwizards.com` and `blossom.aiwizards.com` are served by the existing Wizard Store relay service, extended for skins. It keeps the app catalog publisher-only and opens kinds 0, 5 (own events), 1984, 30004 (`d = wizard-skins-*`) and 30117 (`t = wizard-skin`) to any signer, with per-key caps.
 - Default relays: `wss://relay.aiwizards.com` (ours, the archive), `wss://nos.lol`, `wss://relay.damus.io`. Config: `WIZARD_SKINS_RELAYS`.
 - Blossom: `https://blossom.aiwizards.com` (ours). Accepts `text/css`, `image/webp`, `application/json` up to 1 MB per blob from any signer, 60 uploads per key per hour. BUD-01 GET/HEAD, BUD-02 PUT `/upload` with a kind 24242 auth event.
-- The box uploads with its own **upload key** (generated on first use, stored in Agent Service state, never shown). It is neither the owner's Wizard ID nor the box key of #94, and it signs only Blossom auth (kind 24242) and reports. Integrity comes from the hashes in the owner-signed listing, not from the uploader.
+- The box uploads with its own **upload key** (generated on first use, stored in Agent Service state, never shown). It is neither the owner's Wizard ID nor the box key of DECISIONS #94, and it signs only Blossom auth (kind 24242) and reports. Integrity comes from the hashes in the owner-signed listing, not from the uploader.
 - Every blob fetched is hashed before it is cached or served. A mismatch drops the listing.
 
 ## Signing (Wizard ID)
@@ -125,7 +125,7 @@ The Look screen renders a fixed demo scene (home plus a short canned thread, no 
 
 ## Not in v1
 
-skin.js in Store skins; follows, groups or "who uses this"; creator-uploaded images or video; publishing from desktop/Mac; NIP-46/55/05; comments, reactions, zaps; release-history events. (No Messenger-key attestation is needed: #94 makes Messenger use the owner `npub` itself.)
+skin.js in Store skins; follows, groups or "who uses this"; creator-uploaded images or video; publishing from desktop/Mac; NIP-46/55/05; comments, reactions, zaps; release-history events. (No Messenger-key attestation is needed: DECISIONS #94 makes Messenger use the owner `npub` itself.)
 
 ## Tests
 

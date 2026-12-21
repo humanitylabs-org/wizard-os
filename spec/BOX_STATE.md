@@ -1,6 +1,6 @@
 # Box state
 
-**Status:** draft inventory, started for wizard-os#425 (from #134). Lists where a WizardOS box keeps state, and what a
+**Status:** draft inventory, started for wizard-os#425 (from wizard-os#134). Lists where a WizardOS box keeps state, and what a
 backup and a restore do with each place today. The backup engine's own contract is wizard-app-manager
 [`docs/BACKUP.md`](https://github.com/humanitylabs-org/wizard-app-manager/blob/main/docs/BACKUP.md). Its "What
 travels" table and its per-machine list (`PER_MACHINE` in `wam/backup/box.py`) win where this page is less precise.
@@ -66,7 +66,7 @@ decided. Nothing on this page changes it.
 ### Personality-replacement undo data
 
 Implementation: wizard-agent-service `hermes-plugin/wizard-os/bring_data.py` (`_state_dir()`), contract
-`docs/bring-my-data.md`, Agent Service #336. Each agent's home is captured by stock `hermes backup`, which leaves out
+`docs/bring-my-data.md`, wizard-agent-service#336. Each agent's home is captured by stock `hermes backup`, which leaves out
 everything under `cache/` except its media and citations folders (`_KEPT_CACHE_SUBDIRS` in Hermes
 `hermes_cli/backup.py`).
 
@@ -78,7 +78,7 @@ everything under `cache/` except its media and citations folders (`_KEPT_CACHE_S
 ### Wizard scheduler and Incognito
 
 Implementation: wizard-agent-service `server/index.mjs` (`schedulerStatePath`) and `server/incognito.mjs` with
-`ops/agent-runtime/incognito_runtime.py`, Agent Service #290. Backup behaviour: wizard-app-manager `docs/BACKUP.md`,
+`ops/agent-runtime/incognito_runtime.py`, wizard-agent-service#290. Backup behaviour: wizard-app-manager `docs/BACKUP.md`,
 "Wizard scheduler / run queue" row, which wins over this table.
 
 | State | Where | Backup and restore today |
@@ -89,7 +89,7 @@ Implementation: wizard-agent-service `server/index.mjs` (`schedulerStatePath`) a
 
 ### Owner Look file
 
-Implementation: wizard-ux `web/core/look-sync.js` (wizard-ux #829), stored through the Agent Service Pages file API
+Implementation: wizard-ux `web/core/look-sync.js` (wizard-ux#829), stored through the Agent Service Pages file API
 ([PAGES.md](PAGES.md)).
 
 | State | Where | Backup and restore today |
@@ -100,7 +100,7 @@ Implementation: wizard-ux `web/core/look-sync.js` (wizard-ux #829), stored throu
 
 ### Saved notification levels
 
-Implementation: wizard-ux `web/core/notif-bell.js` ("Routing: notification levels", wizard-ux #899).
+Implementation: wizard-ux `web/core/notif-bell.js` ("Routing: notification levels", wizard-ux#899).
 
 | State | Where | Backup and restore today |
 |---|---|---|
@@ -110,7 +110,7 @@ Implementation: wizard-ux `web/core/notif-bell.js` ("Routing: notification level
 ### App data folder modes
 
 Implementation: wizard-app-manager `packages/backend/src/modules/apps/app-files-manager.ts`
-(`setAppDataDirPermissions()`), policy in `docs/private-app-data-permissions.md`, wizard-app-manager #457.
+(`setAppDataDirPermissions()`), policy in `docs/private-app-data-permissions.md`, wizard-app-manager#457.
 
 | State | Where | Backup and restore today |
 |---|---|---|

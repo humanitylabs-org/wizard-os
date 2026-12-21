@@ -1,6 +1,6 @@
 # AI connections: one app per provider
 
-Status: **Decided (Miguel, 15 Oct 2026)**, decision #61. Agent use of logins changed by James, 21 Oct 2026, #79. Replaces the single "AI Accounts" app (`wizard-ai-accounts`) as the way a Wizard signs in to AI providers.
+Status: **Decided (Miguel, 15 Oct 2026)**, DECISIONS #61. Agent use of logins changed by James, 21 Oct 2026, DECISIONS #79. Replaces the single "AI Accounts" app (`wizard-ai-accounts`) as the way a Wizard signs in to AI providers.
 
 ## The rule
 
@@ -57,13 +57,13 @@ Rules:
 
 ## Agents using a connection
 
-Decided by James, 21 Oct 2026 (#79). Each connection app owns its login; agents use it through the app and never sign in themselves.
+Decided by James, 21 Oct 2026 (DECISIONS #79). Each connection app owns its login; agents use it through the app and never sign in themselves.
 
 **ChatGPT: model gateway.** The ChatGPT app does the device-code sign-in, stores the login in its app-data and is the only refresher. It serves a box-only gateway at `http://wizard-chatgpt:8801/v1` (`/responses`, `/responses/compact`, `/models`, and the usage routes), which injects the real token and account headers. Callers authenticate with a per-install local key the app generates; that key is not a ChatGPT credential. On Connect the app registers itself with Hermes through the dashboard API: Hermes' native `openai-codex` provider with `HERMES_CODEX_BASE_URL` set to the gateway and the local key as a manual credential-pool entry (no refresh token), plus a named custom endpoint as fallback. It never changes Hermes' default model. The native provider keeps Codex web search, the usage display and server-side compaction, which a plain custom endpoint loses. Disconnect removes the login, the pool row and the endpoint. Proven 21 Oct 2026 on a live sign-in: reply, tool call, streaming, app-owned renewal, a stopped-copy move without re-login, and Disconnect, with Hermes connecting only to the gateway.
 
 **Claude: shared login folder.** Anthropic allows a subscription login to be used only by its own Claude Code client, so a token gateway is not allowed for Claude. Hermes uses Claude through Nous's Claude Subscription DirectSDK plugin, which runs the official Claude Code CLI against a config folder. The Claude app keeps that folder in its app-data and declares it as a share (`shares: [{id: claude-login, path: claude}]`). Hermes Agent declares `mounts: [{app: wizard-claude, share: claude-login, path: /claude}]`; once the owner grants it, the App Manager bind-mounts the folder into Hermes ([WIZARD_MD.md](WIZARD_MD.md#shared-folders), [PERMISSIONS.md](PERMISSIONS.md#share-grants)). Both sides run the official CLI, which renews under its own cross-process lock (`.oauth_refresh.lock` in the folder: re-read under the lock, then compare-and-swap), so two copies never break each other's login. Keep the Claude CLI in both images on compatible versions. The old fixed volume `wizard-ai-accounts-claude` is copied into the Claude app's folder once on upgrade and then left unused.
 
-## Running models for apps (proposed, #65)
+## Running models for apps (proposed, DECISIONS #65)
 
 Connection apps report status today and run nothing for apps. [CONNECTION_ROUTER.md](CONNECTION_ROUTER.md) proposes an additive `wizard.ai-connection/2`: `/api/connection` lists the provider's models with their tier (`fast`, `standard`, `frontier`), and `POST /api/infer` runs one isolated call that only the Connection Router may make.
 

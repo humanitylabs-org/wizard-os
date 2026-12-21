@@ -1,6 +1,6 @@
 # Agent state: what each agent learns, and who can read it
 
-**Status: proposed (James, 11 Oct 2026; DECISIONS #43–#49; section 3 amended by #102, 18, 21 and 25 Oct). #43 (one folder per agent) and #48 (agent adapter) approved 14 Oct; the MVP contract is [AGENTS.md](AGENTS.md).** Builds on the agent bridge (#40, [AGENT_BRIDGE.md](AGENT_BRIDGE.md) in PR #12) and the permissions draft ([PERMISSIONS.md](PERMISSIONS.md) in PR #6).
+**Status: proposed (James, 11 Oct 2026; DECISIONS #43–#49; section 3 amended by DECISIONS #102, 18, 21 and 25 Oct). DECISIONS #43 (one folder per agent) and DECISIONS #48 (agent adapter) approved 14 Oct; the MVP contract is [AGENTS.md](AGENTS.md).** Builds on the agent bridge (DECISIONS #40, [AGENT_BRIDGE.md](AGENT_BRIDGE.md) in PR wizard-os#12) and the permissions draft ([PERMISSIONS.md](PERMISSIONS.md) in PR wizard-os#6).
 
 Hermes is the agent today. A box will often run more than one agent: a frontier Hermes for building, a lean private agent on a Tinfoil model, a Pi or Claude Code agent someone is trying out. Each agent learns as it works. It writes skills, keeps memories, and builds up session history.
 
@@ -55,8 +55,8 @@ Every installed agent gets one folder. Its id is the **instance**, not the harne
 ## 2. Skills: each agent keeps its own, and can look up the others'
 
 - **Each agent writes only its own skills.** Skills are written for one harness's tools (`skill_view`, `delegate_task`, `~/.hermes/...`). A skill shared by every agent would be wrong for most of them.
-- **Wizard system skills** stay in `~/.wizard-os/skills/` (#40): app skills from the App Manager plus pointer skills from the Agent Service. Every agent reads them, read-only (Hermes through `skills.external_dirs`). We call them **system skills**, not "shared", because Wizard writes them and no agent edits them.
-- **Other agents' skills are looked up, never injected.** No agent's skills list ever includes another agent's skills by default. Under section 4 permissions, an agent can use the Agent Service gateway for skills and memory. Session retrieval belongs to Agent History (#45/#102):
+- **Wizard system skills** stay in `~/.wizard-os/skills/` (DECISIONS #40): app skills from the App Manager plus pointer skills from the Agent Service. Every agent reads them, read-only (Hermes through `skills.external_dirs`). We call them **system skills**, not "shared", because Wizard writes them and no agent edits them.
+- **Other agents' skills are looked up, never injected.** No agent's skills list ever includes another agent's skills by default. Under section 4 permissions, an agent can use the Agent Service gateway for skills and memory. Session retrieval belongs to Agent History (DECISIONS #45/#102):
   - `skills_search(query, agents?)` returns names, descriptions and which agent and harness wrote each.
   - `skill_read(agent, name)` returns the skill. It starts with: "Written by *agent* for the *harness* harness. Tools and paths it names may not exist for you. Adapt it into your own skill before relying on it."
 - **Adapting is the agent's job.** If the skill is useful, the reading agent writes its own version with its own skill tooling and records `adapted_from: <agent>/<skill>` in the frontmatter. The original is never edited.
@@ -65,7 +65,7 @@ When and how often agents should look up another agent's skills is left to usage
 
 ## 3. Agent History: every agent's permanent record and its session search
 
-**Agent History** (`wizard-agent-history`, slot `agent-history`, `system: true`) is a headless system app with two jobs. Renamed from Agent Search (James, 18 Oct, #102: "clear rather than clever"); "archive" already means a closed thread in Chats, so it is not used for this app.
+**Agent History** (`wizard-agent-history`, slot `agent-history`, `system: true`) is a headless system app with two jobs. Renamed from Agent Search (James, 18 Oct, DECISIONS #102: "clear rather than clever"); "archive" already means a closed thread in Chats, so it is not used for this app.
 
 1. **Keep.** It holds a permanent copy of every agent's full history, so each agent's own store stays bounded.
 2. **Look up.** It owns session search and reading, for an agent's own history and, under section 4, other standard agents'. Memory, skills and notes are read through the Agent Service gateway (section 4); there is no second session reader and no raw `state.db` access.
@@ -84,27 +84,27 @@ When and how often agents should look up another agent's skills is left to usage
   - **Nothing leaves without a verified History copy.** The harness's built-in timed auto-prune stays off on a Wizard box, because it deletes.
   - **No store rewrites.** History does not rebuild an agent's store to strip old tool output or reasoning from threads that are still visible. Measured on James's box, that saved about a quarter of the file once, needed the agent stopped every time, and changed how old replies display. The bulk is the harness's own compaction leftovers, which belong upstream.
 - **Disk forecast.** History reports the agent store's growth and the days of disk left, and alerts the owner when that forecast drops below four months.
-- **Private agents:** History keeps a private agent's record for that agent and its owner. It never serves it to another agent (#59), and never sends it off the box except inside the encrypted box backup.
+- **Private agents:** History keeps a private agent's record for that agent and its owner. It never serves it to another agent (DECISIONS #59), and never sends it off the box except inside the encrypted box backup.
 
 ### 3.2 Looking up
 
 - **Search covers the conversation by default** (owner messages and agent replies). `deep: true` also searches reasoning, tool calls and tool output, for questions like "how did we fix this last month?".
 - **Search method:** the same ones Hermes uses today. Its session search is SQLite full-text search, and its fact memory is the holographic provider (both MIT). We vendor them so every agent gets Hermes-quality recall without running Hermes.
-- **MCP tools** (through the `wizard` gateway, #40): `sessions_search` (with `deep`, `after`, `before`) and `session_read`. Every result names the source agent and month. Memory, skills and notes use the gateway's `wizard_agents__*` tools (section 4).
+- **MCP tools** (through the `wizard` gateway, DECISIONS #40): `sessions_search` (with `deep`, `after`, `before`) and `session_read`. Every result names the source agent and month. Memory, skills and notes use the gateway's `wizard_agents__*` tools (section 4).
 - **How an agent uses it.** An agent searches its own live store first, as it does today. A Wizard system skill tells it to call History for anything older than `live_days` or from another agent. **Own data is always allowed** without a grant (useful for harnesses with no session search of their own, such as Pi).
-- **The Wizard thread list reads from here too.** The Agent Service's thread list, archive and status checks move from reading Hermes' `state.db` directly to the agent adapter (#47) and Agent History, so a second agent's threads, and threads older than the live window, can appear in the same list.
+- **The Wizard thread list reads from here too.** The Agent Service's thread list, archive and status checks move from reading Hermes' `state.db` directly to the agent adapter (DECISIONS #47) and Agent History, so a second agent's threads, and threads older than the live window, can appear in the same list.
 
 Why not give agents each other's database files: SQLite with a write-ahead log across containers risks corruption. The formats are each harness's private schema and change with updates. And a file grant is all-or-nothing and invisible. Why not each harness's own MCP: Hermes has one (`hermes mcp serve`), Pi has none, the shapes differ, and the private agent's own endpoint would be a second door to guard. Why not let each harness prune on its own clock: a harness prune deletes, and History would lose whatever it had not yet copied.
 
 ## 4. Sharing: the owner decides who reads what
 
-- **Standard defaults: read and shared.** New standard agents and the main agent default to `permissions.other_agents: "read"` and `permissions.shared_with_agents: true`. This amends #46 for standard agents only. Existing stored `other_agents` values are not migrated. Missing `shared_with_agents` means true for standard, false for private.
+- **Standard defaults: read and shared.** New standard agents and the main agent default to `permissions.other_agents: "read"` and `permissions.shared_with_agents: true`. This amends DECISIONS #46 for standard agents only. Existing stored `other_agents` values are not migrated. Missing `shared_with_agents` means true for standard, false for private.
 - **Opt-out silo.** The owner may set `shared_with_agents: false` at any time. This agent disappears from every reader's readable sources, including explicit grants (`409 check: "agent.not_shared"`). Its own `other_agents` stays independently editable. Normally a silo also uses `none`, but that is not forced.
 - **Read covers bounded, read-only files.** Hermes `memories/MEMORY.md`, `memories/USER.md`, `SOUL.md` labelled "persona (read-only)", skills list and each `SKILL.md`, and an optional owner-visible notes folder declared by `notes_dir` relative to home (for example `wiki`). Never `.env`, credentials, auth/key/config files or raw databases. Realpath must stay inside the source home; no dotfiles or escaping symlinks.
 - **Look up, never inject.** Another agent's memory, persona and skills are read only when relevant, never injected into the reader's default prompt. Each agent is the sole writer of its memory, skills and notes. A reader keeps an adapted note in its own store with `adapted_from: <agent>/<item>`, never copy-edits the source.
 - **Gateway levels.** `none` gives no sources; `titles` lists agents only; `search` also lists skills and notes; `read` permits content reads. Tools on `/wizard/mcp`: `wizard_agents__list`, `wizard_agents__memory_read(agent)`, `wizard_agents__skills_list(agent)`, `wizard_agents__skill_read(agent,name)`, `wizard_agents__notes_list(agent)` and `wizard_agents__notes_read(agent,path)`. Hermes prefixes these with `mcp__wizard__`. Every call rechecks permissions.
 - **Explicit grants** are reader → source, with `titles`, `search` or `read` scope. Grants may extend access to shared standard sources, never bypass a silo. Every cross-agent read logs reader, source, kind and scope, never content.
-- **Private agents remain sealed (#59).** No grant can name a private source, for any reader. `shared_with_agents` is always false for private agents, even in forged stored records. Setting true returns 409 `agent.private_sealed`. A private agent shares only by publishing exact copies the owner approves item by item, including when moving harnesses.
+- **Private agents remain sealed (DECISIONS #59).** No grant can name a private source, for any reader. `shared_with_agents` is always false for private agents, even in forged stored records. Setting true returns 409 `agent.private_sealed`. A private agent shares only by publishing exact copies the owner approves item by item, including when moving harnesses.
 - **Sessions stay with Agent History.** Full transcripts and history search arrive through Agent History under the same `other_agents` level, silo and private seals; not through these file tools.
 
 ## 5. Memory: opinionated by default
@@ -125,7 +125,7 @@ Why not give agents each other's database files: SQLite with a write-ahead log a
 
 The Agent Service talks to each agent through one small call set: **run, events, steer, approve, stop, list threads, read thread, run status**.
 
-- **Hermes** implements it over its HTTP API (`/v1/runs`, `/api/sessions`). Today the Agent Service still reads Hermes' `state.db` directly for six things: the thread list, the archive, the "is a turn running" check, abandoned-run outcomes, active sessions and helper follow-through. Moving those onto the adapter is owned by the agent-bridge work (#40). Anything Hermes' API doesn't expose falls back to Agent History.
+- **Hermes** implements it over its HTTP API (`/v1/runs`, `/api/sessions`). Today the Agent Service still reads Hermes' `state.db` directly for six things: the thread list, the archive, the "is a turn running" check, abandoned-run outcomes, active sessions and helper follow-through. Moving those onto the adapter is owned by the agent-bridge work (DECISIONS #40). Anything Hermes' API doesn't expose falls back to Agent History.
 - **Pi** would implement it over its RPC mode (JSON over stdin/stdout).
 - **Agent-specific runs** carry `agent: <id>`, so a thread and a schedule can each name the agent they use.
 
@@ -151,7 +151,7 @@ Any agent can be **main** (the default for new chats, voice and schedules); the 
 
 - Check every archive member before extraction: no absolute/parent/Windows paths, aliases, symlinks or special files; bound members and uncompressed size. Machine-local `bin/`, code/venvs, logs, runtime state, caches, locks and old Wizard plugins stay out. Profiles, hooks and executable extensions do not silently boot as additional copies.
 - Wizard's wiring wins: local terminal in the container, new per-agent API/gateway keys, the `wizard` app gateway, reviewed Wizard plugins/system skills and the API used by Agent Service. Preserve the imported memory engine, its settings/fact store, identity, skills, provider login and history; do not regenerate a fresh agent's config over them on start/apply.
-- **One active copy.** Cross-machine imports default to paused messaging and cron; plaintext originals/credentials are preserved outside the running home for undo. Until #47's Wizard scheduler is live, an explicitly approved same-host **take-over** stops source writers first and keeps Hermes's own cron/messaging inside the container. Never copy the jobs into both schedulers. The importer does not implement or change #47.
+- **One active copy.** Cross-machine imports default to paused messaging and cron; plaintext originals/credentials are preserved outside the running home for undo. Until DECISIONS #47's Wizard scheduler is live, an explicitly approved same-host **take-over** stops source writers first and keeps Hermes's own cron/messaging inside the container. Never copy the jobs into both schedulers. The importer does not implement or change DECISIONS #47.
 - Save the box's previous/default agent first; undo stops only the labelled imported runtime, restores original config/cron bytes, reverses the rename, restores routing if it changed and resumes only source services recorded active. A conflicting pointer or concurrent settings edit fails closed. The original on another machine is never touched.
 - Sign-ins travel over the trusted host–box channel (vsock on Mac), never Files. Delete filtered transport archives and temporary credential copies on completion/undo. A caller-owned original backup remains the owner's deletion responsibility; never delete an arbitrary input file silently.
 

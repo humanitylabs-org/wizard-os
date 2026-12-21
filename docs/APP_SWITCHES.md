@@ -9,11 +9,11 @@ below) and is flipped with one click from the Human review card. Internal tool f
 UX improvements, fixes and anything a team member asked for ship on, with no switch. A switch is allowed only for one
 of three reasons, and every switch states its reason in a `reason` field:
 
-| `reason` | #119 | When |
+| `reason` | DECISIONS #119 | When |
 |---|---|---|
 | `experimental` | (a) | it is experimental and could break things for other owners |
 | `preference` | (b) | some owners would reasonably not want it, including anything that changes where chats or asks show up |
-| `personal-data` | (c) | it sends personal data off the box (a cloud switch, #118, below) |
+| `personal-data` | (c) | it sends personal data off the box (a cloud switch, DECISIONS #118, below) |
 
 A switch with no reason is a bug. Shell tweaks carry it in their `manifest.json` (wizard-ux CI fails a manifest without
 one); app switches carry it in each listing entry (the `wam new` template refuses a switch without one, `wam check
@@ -67,7 +67,7 @@ the switch's real state (core or app).
      can't be read. An app without a key accepts the Tailscale Serve owner login, never a box-local host; it must
      declare `owner_proof` before it ships a switch that gates anything trust-related.
 4. **Link** each switch to the issue(s) it delivers (`issues`), so the card finds it, and give its `reason`
-   (`experimental`, `preference` or `personal-data`, #119).
+   (`experimental`, `preference` or `personal-data`, DECISIONS #119).
 5. Re-read switches when the page becomes visible: the owner may flip them from the Tracker.
 
 ## Onboarding-only changes: never behind a default-off switch (wizard-os#1656)
@@ -101,7 +101,7 @@ on path) or drop it at its show-and-tell item.
 | `importer:short-preview` (setup part) | the same step, via the Importer | wizard-importer#23 |
 
 No longer a switch, nothing left to graduate: `wizard/bring-old-ai-onboarding`. Mac setup's step ships without one, and
-the shell's Welcome step was replaced by the Importer as the first step of the first chat's setup (wizard-ux PR #2656);
+the shell's Welcome step was replaced by the Importer as the first step of the first chat's setup (wizard-ux#2656);
 its items try-wizard#316, try-wizard#373 and wizard-ux#2510 still wait at show-and-tell.
 
 ## Cloud switches: off until the owner turns them on (DECISIONS #118)

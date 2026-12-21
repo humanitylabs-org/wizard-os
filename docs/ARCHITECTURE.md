@@ -48,7 +48,7 @@ Wizard UX is the **shell**: a system app filling the `shell` slot, always exactl
 - an MCP endpoint
 - a skill telling the agent when and how to use it
 
-Apps come in four types: view, service, agent and external. Owners see them under four names, the same in the Store, the Apps sheet and an agent's page: **Apps** (view: has a screen), **Agent apps** (service: no screen, used by agents), **Agents** and **Connections** (external). Never say "Wizard apps" to an owner: "wizard" already names the box, the agent and the phone app (#84). An app can declare:
+Apps come in four types: view, service, agent and external. Owners see them under four names, the same in the Store, the Apps sheet and an agent's page: **Apps** (view: has a screen), **Agent apps** (service: no screen, used by agents), **Agents** and **Connections** (external). Never say "Wizard apps" to an owner: "wizard" already names the box, the agent and the phone app (DECISIONS #84). An app can declare:
 - what it **provides**, as capability slots like `transcription` or `video-editing`
 - what it **uses**, meaning other apps it depends on
 - what it **needs**, meaning device permissions
@@ -70,7 +70,7 @@ A tag gets a repo **found**; only a passing `wizard.md` gets it **listed**.
 
 ## Core path and launch evidence
 
-The [core agent path](CORE_AGENT_PATH.md) labels the existing person → shell → Agent Service → stock agent → reply path, distinguishes extensions without dropping their launch gates, and supplies the weekly evidence template for launch audit #132. The API specification below remains authoritative; the map is not an implementation or acceptance receipt.
+The [core agent path](CORE_AGENT_PATH.md) labels the existing person → shell → Agent Service → stock agent → reply path, distinguishes extensions without dropping their launch gates, and supplies the weekly evidence template for launch audit wizard-os#132. The API specification below remains authoritative; the map is not an implementation or acceptance receipt.
 
 ## Contracts
 
@@ -85,7 +85,7 @@ The [core agent path](CORE_AGENT_PATH.md) labels the existing person → shell �
 
 ## Rules everyone builds to
 
-- **Hermes stays unmodified; Runtipi carries only the thin, reversible App Manager patch (#32).** Wizard behaviour lives in the Agent Service, the App Manager, the UX or an app.
+- **Hermes stays unmodified; Runtipi carries only the thin, reversible App Manager patch (DECISIONS #32).** Wizard behaviour lives in the Agent Service, the App Manager, the UX or an app.
 - **MCP over HTTP is the one way agents use apps.** One generic `wizard` CLI can call any app's MCP for humans and scripts.
 - **One file root.** Every app sees the same user files folder ([SYSTEM_APPS.md](SYSTEM_APPS.md#files)).
 - **One provider per slot by default.** Two apps can both provide `transcription`; `apps.json` names the default, and apps call the slot, not a specific app.

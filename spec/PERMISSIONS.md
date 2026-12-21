@@ -1,6 +1,6 @@
 # App-to-app permissions, v0.2
 
-Status: **principle approved by James, 21 Oct 2026** ([DECISIONS](../docs/DECISIONS.md) #76). Mechanism (networks, per-grant key, rollout) from Miguel's draft ([PR #6](https://github.com/humanitylabs-org/wizard-os/pull/6)); the App Manager implements it ([wizard-app-manager#8](https://github.com/humanitylabs-org/wizard-app-manager/pull/8), draft). Satisfies the #32 term "permissions get a spec before networking code lands".
+Status: **principle approved by James, 21 Oct 2026** ([DECISIONS](../docs/DECISIONS.md) #76). Mechanism (networks, per-grant key, rollout) from Miguel's draft ([PR #6](https://github.com/humanitylabs-org/wizard-os/pull/6)); the App Manager implements it ([wizard-app-manager#8](https://github.com/humanitylabs-org/wizard-app-manager/pull/8), draft). Satisfies the DECISIONS #32 term "permissions get a spec before networking code lands".
 
 **The rule:** one Wizard app may call another Wizard app only along a grant the owner approved. No grant, no call.
 
@@ -11,11 +11,11 @@ Today every Wizard app can reach every other app. Runtipi puts every app's main 
 | Caller → callee | Who decides | Where it's enforced | Spec |
 |---|---|---|---|
 | **App → app** (Wisdom → Connection Router, Router → Claude app, a recorder → Transcriber) | Owner-approved grants (this spec) | Per-app Docker networks + per-grant key at the provider | this file |
-| Agent → app (Hermes or a container agent calling an app's tools) | The owner's tick boxes per agent, chosen at install (#58) | The Agent Service's `wizard` MCP gateway, one key per agent | [AGENTS.md](AGENTS.md) §5, [AGENT_BRIDGE.md](AGENT_BRIDGE.md) |
-| Agent → another agent's data | Agent-data grants, default none (#46); private agents can never be a source (#59) | Agent History / Agent Service | [AGENT_STATE.md](AGENT_STATE.md) §4 |
-| Where an app's work goes | App → agent binding (#60) | Agent Service delivery endpoint | [AGENTS.md](AGENTS.md) §7 |
+| Agent → app (Hermes or a container agent calling an app's tools) | The owner's tick boxes per agent, chosen at install (DECISIONS #58) | The Agent Service's `wizard` MCP gateway, one key per agent | [AGENTS.md](AGENTS.md) §5, [AGENT_BRIDGE.md](AGENT_BRIDGE.md) |
+| Agent → another agent's data | Agent-data grants, default none (DECISIONS #46); private agents can never be a source (DECISIONS #59) | Agent History / Agent Service | [AGENT_STATE.md](AGENT_STATE.md) §4 |
+| Where an app's work goes | App → agent binding (DECISIONS #60) | Agent Service delivery endpoint | [AGENTS.md](AGENTS.md) §7 |
 
-This spec adds **no agent defaults**. Draft v0.1 gave every agent a grant to every app at install; #58 replaced that, and it does not come back here. Agents never call apps directly: they go through the gateway, and the gateway serves each agent only the apps ticked for it.
+This spec adds **no agent defaults**. Draft v0.1 gave every agent a grant to every app at install; DECISIONS #58 replaced that, and it does not come back here. Agents never call apps directly: they go through the gateway, and the gateway serves each agent only the apps ticked for it.
 
 ## Two graphs
 
@@ -38,7 +38,7 @@ A grant is one direction: **consumer app → provider**. The consumer may open c
   Nothing else is proposed. An app that wants more is granted by the owner by hand.
 - The owner can untick a proposal at install or revoke any grant later. A refused or revoked proposal is remembered in `denied` and not proposed again.
 - An app never needs a grant to itself. Uninstalling an app removes its grants as consumer and as provider; reinstalling proposes them again unless they are in `denied`.
-- **Grants carry no agent authority.** A grant lets app A call app B's own API. It never lets A act as an agent, reach the gateway, read agent data, or read a private agent (#59). An app bound to a private agent (#60) delivers through the Agent Service endpoint, not through a grant to the agent.
+- **Grants carry no agent authority.** A grant lets app A call app B's own API. It never lets A act as an agent, reach the gateway, read agent data, or read a private agent (DECISIONS #59). An app bound to a private agent (DECISIONS #60) delivers through the Agent Service endpoint, not through a grant to the agent.
 
 ## Connection policy (as built)
 
@@ -71,7 +71,7 @@ The App Manager writes one JSON file, `<runtipi data dir>/state/wizard-grants.js
 }
 ```
 
-- `kind`: `app` or `share` here. `agent-data` grants (AGENT_STATE #46) share the file so one screen shows every permission on the box; their rules stay in AGENT_STATE.md.
+- `kind`: `app` or `share` here. `agent-data` grants (AGENT_STATE DECISIONS #46) share the file so one screen shows every permission on the box; their rules stay in AGENT_STATE.md.
 - `reason`: `uses` | `requires` | `mounts` | `owner` (added by hand). `approved`: `install` (accepted on the install sheet) | `owner` (changed later).
 - `seeded`: apps whose proposals were already made, so a restart doesn't re-add revoked grants.
 - **Mirrored into `apps.json`** as top-level `grants` (same objects, no keys) so the Agent Service and the shell can show them ([APPS_JSON.md](APPS_JSON.md)).
@@ -125,16 +125,16 @@ The network says "this container may connect"; the key says "this caller is that
 - The consumer sends `X-Wizard-Grant: <key>` on every call to the provider (MCP and plain HTTP). `Authorization` is left alone, because some apps already use it.
 - The provider hashes the header, looks it up in `incoming`, and takes the caller's identity from the match, never from the request. It re-reads the file when it changes, so a revoke takes effect without a restart. With `enforce: false` it logs unknown callers and serves them; with `enforce: true` it answers 403. A configured file that is missing or malformed fails closed.
 - The shared MCP front (`mcp/front.py`) does this check for every app built on it. Apps with their own server do the same check to be listed as enforce-ready. The Connection Router already does ([wizard-connection-router](https://github.com/humanitylabs-org/wizard-connection-router) `server.py`).
-- **The gateway is a consumer too.** The Agent Service gateway holds one key per app with an `mcp`, in `~/.wizard-os/grants/agent-service.json` (mode 0600, owned by the Agent Service's user, written by the App Manager), and sends it when it proxies an agent's tool call. That key only proves "this call came through the gateway"; which agent may make the call is still the agent's tick list (#58). A host process without a key gets 403 once `enforce` is on.
+- **The gateway is a consumer too.** The Agent Service gateway holds one key per app with an `mcp`, in `~/.wizard-os/grants/agent-service.json` (mode 0600, owned by the Agent Service's user, written by the App Manager), and sends it when it proxies an agent's tool call. That key only proves "this call came through the gateway"; which agent may make the call is still the agent's tick list (DECISIONS #58). A host process without a key gets 403 once `enforce` is on.
   - Shape: `{"outgoing": {"<app id>": "<key>"}}`, the same `outgoing` map as an app's grants file. Each key is 64 lowercase hex characters (32 random bytes); a hash is the lowercase hex SHA-256 of the key's ASCII text. The provider's grants file lists the gateway's key hash as `{"from": "host:agent-service", "sha256": "<hex>"}` in `incoming`. `host:` is outside the app-ID namespace (like `slot:`), so no app, whatever its ID, can be given this row: the App Manager never writes a `host:` row from an app grant and never maps an adopted caller name onto one. Until the App Manager writes these, an operator may write both by hand in exactly this shape; the App Manager keeps unmanaged `incoming` rows. There is no other gateway key file.
-  - **The gateway names the calling agent** (James, 31 Oct 2026; wizard-agent-service #287, Oscar): on `tools/call` to an app holding its key, the gateway also sends `X-Wizard-Agent: <agent id>` and URI-encoded `X-Wizard-Agent-Label`. The agent id comes from the gateway's own per-agent token check, never from the agent. The gateway sends its key only to the app's `mcp` URL, and an app may refuse it on other routes. These headers go only together with `X-Wizard-Grant`, never across a redirect, and an app trusts them only when that grant matches its `host:agent-service` row. An app may then apply its own per-agent level on top of the tick list (Messenger: No access / Read-only / Draft-only); it never widens it. This separates agents that cannot read the box's Wizard files (agents in their own containers or under another user). An agent running as the Agent Service's own user can read the gateway's keys and tokens, so for it the levels are defense in depth until privilege separation gives the Agent Service its own user.
+  - **The gateway names the calling agent** (James, 31 Oct 2026; wizard-agent-service#287, Oscar): on `tools/call` to an app holding its key, the gateway also sends `X-Wizard-Agent: <agent id>` and URI-encoded `X-Wizard-Agent-Label`. The agent id comes from the gateway's own per-agent token check, never from the agent. The gateway sends its key only to the app's `mcp` URL, and an app may refuse it on other routes. These headers go only together with `X-Wizard-Grant`, never across a redirect, and an app trusts them only when that grant matches its `host:agent-service` row. An app may then apply its own per-agent level on top of the tick list (Messenger: No access / Read-only / Draft-only); it never widens it. This separates agents that cannot read the box's Wizard files (agents in their own containers or under another user). An agent running as the Agent Service's own user can read the gateway's keys and tokens, so for it the levels are defense in depth until privilege separation gives the Agent Service its own user.
   - An app that checks only the gateway's row (and its own tokens for other callers) is not enforce-ready in the sense above. Messenger is not enforce-ready today: it ignores `enforce` and serves its public tools to callers without a credential.
 - **Revocation** = delete the grant: disconnect the consumer from the provider's network, drop the key from both files, and add the pair to `denied` if it was a proposal.
 
 ## Install sheet and Apps screen
 
-- Before install, the shell asks the Agent Service (`GET /wizard/v1/apps/<id>/proposed-grants`), which asks the App Manager. The sheet shows one ticked line per proposed grant, beside the per-agent tick boxes from #58.
-- The Apps screen shows, per app: "Can use" (its outgoing grants) and "Used by" (incoming), each revocable, plus which agents may use it (#58).
+- Before install, the shell asks the Agent Service (`GET /wizard/v1/apps/<id>/proposed-grants`), which asks the App Manager. The sheet shows one ticked line per proposed grant, beside the per-agent tick boxes from DECISIONS #58.
+- The Apps screen shows, per app: "Can use" (its outgoing grants) and "Used by" (incoming), each revocable, plus which agents may use it (DECISIONS #58).
 
 ## Rollout
 
@@ -155,5 +155,5 @@ Whether layer 1 must be on for the stable release stays deferred (AGENTS.md "Def
 1. Install Wisdom with the Router and Claude: the sheet proposes Wisdom → `slot:connection-router`; Wisdom's Ask AI works.
 2. Revoke it: Wisdom's next call gets 403 within one file re-read, with no restart; re-grant restores it.
 3. A second test app with no grant: with layer 1 on, its container cannot resolve or connect to the Router; with only layer 2, it gets 403.
-4. An agent unticked for an app (#58) still cannot call that app through the gateway, even though the gateway holds a key for it.
+4. An agent unticked for an app (DECISIONS #58) still cannot call that app through the gateway, even though the gateway holds a key for it.
 5. Flag off: generated compose files are byte-identical to stock.

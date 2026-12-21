@@ -1,6 +1,6 @@
 # Connection Router: apps get the models, services and agents they need
 
-Status: **Direction approved by James, 18 Oct 2026** (decision #65): one component, separate from the Agent Service, that connects every app to the AI models, outside services and agents it needs. Field names and APIs below are **proposed**; Miguel to confirm the provider-app changes (his [AI_CONNECTIONS.md](AI_CONNECTIONS.md) apps), Jan reviews after the fact.
+Status: **Direction approved by James, 18 Oct 2026** (DECISIONS #65): one component, separate from the Agent Service, that connects every app to the AI models, outside services and agents it needs. Field names and APIs below are **proposed**; Miguel to confirm the provider-app changes (his [AI_CONNECTIONS.md](AI_CONNECTIONS.md) apps), Jan reviews after the fact.
 
 ## Why
 
@@ -8,11 +8,11 @@ Today every app wires its own connections. Wisdom hardcodes three Claude models 
 
 | Question | Answered by |
 |---|---|
-| Which providers is this box signed in to? | One connection app per provider ([AI_CONNECTIONS.md](AI_CONNECTIONS.md), #61) |
-| Which model must an AI process use, and when may it change? | The app's shipped workflow; swaps need the owner's explicit approval ([APP_WORKFLOWS.md](APP_WORKFLOWS.md), #63) |
-| May app A call app B? | Owner-approved grants with a per-grant key ([PERMISSIONS.md](PERMISSIONS.md), #76) |
+| Which providers is this box signed in to? | One connection app per provider ([AI_CONNECTIONS.md](AI_CONNECTIONS.md), DECISIONS #61) |
+| Which model must an AI process use, and when may it change? | The app's shipped workflow; swaps need the owner's explicit approval ([APP_WORKFLOWS.md](APP_WORKFLOWS.md), DECISIONS #63) |
+| May app A call app B? | Owner-approved grants with a per-grant key ([PERMISSIONS.md](PERMISSIONS.md), DECISIONS #76) |
 | Where does an app's work go? | App → agent binding ([AGENTS.md](AGENTS.md) section 7) |
-| Which data is private, and which models may see it? | "Contains private data" and preferred private model ([CONNECTORS.md](CONNECTORS.md), #85) |
+| Which data is private, and which models may see it? | "Contains private data" and preferred private model ([CONNECTORS.md](CONNECTORS.md), DECISIONS #85) |
 
 Missing is the one piece that reads what an app needs, matches it to what the owner has, asks the owner once when they don't match, and then makes the calls. That is the Connection Router.
 
@@ -122,7 +122,7 @@ An app that talks only to the router can run outside WizardOS. A small stand-in 
 
 ## Rollout
 
-1. This spec (decision #65).
+1. This spec (DECISIONS #65).
 2. Router app: discovery from `apps.json`, routing table, `/v1/needs`, `run` forwarding, grants; tested with a fake provider.
 3. Provider apps: `/2` model lists and `/api/infer` for Claude, then ChatGPT (PRs to Miguel's repos).
 4. Shell: install sheet and per-app "Models and connections".

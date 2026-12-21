@@ -1,4 +1,4 @@
-# Security inventory (Launch v1 · Audit 7, #138)
+# Security inventory (Launch v1 · Audit 7, wizard-os#138)
 
 What each container on a Wizard box can reach: the Docker socket, sign-ins and secrets, and the owner's `media/` folder.
 **Rule:** a sign-in mounts only into the agent and the connection app that owns it. A row that breaks the rule is a launch blocker.
@@ -51,9 +51,9 @@ Last checked: 22 Oct 2026, on Miguel's box (`oscarvps`, App Manager install, 35 
 
 | # | Finding | Rule | Action |
 |---|---|---|---|
-| F1 | `wizard-claude-engine` mounts the **host's** `~/.claude` read-write. That folder is the host owner's Claude Code login, not an app-owned one. | OK for the connection app, but the login is shared with the host. | Decision #79/#80 moves it to the app's own `app-data` (wizard-app-manager#159, claude-connection#7). Re-check after those land. |
+| F1 | `wizard-claude-engine` mounts the **host's** `~/.claude` read-write. That folder is the host owner's Claude Code login, not an app-owned one. | OK for the connection app, but the login is shared with the host. | DECISIONS #79/#80 moves it to the app's own `app-data` (wizard-app-manager#159, claude-connection#7). Re-check after those land. |
 | F2 | `runtipi` and `runtipi-reverse-proxy` mount the Docker socket `:ro`. Read-only on a socket does **not** restrict the Docker API: either can start a privileged container. | Expected (they are the App Manager and its router), but they are effectively root. | Record as accepted. No app container has the socket. |
-| F3 | The Agent Service runs on the host network with `media/` **read-write**, plus Hermes `state.db` read-only (decision #555, `--share-sessions`). | Expected: it is the agent's front door. | Accepted. Keep the Hermes mount read-only. |
+| F3 | The Agent Service runs on the host network with `media/` **read-write**, plus Hermes `state.db` read-only (decision 555, not a DECISIONS.md row; `--share-sessions`). | Expected: it is the agent's front door. | Accepted. Keep the Hermes mount read-only. |
 | F4 | `wizard-search` holds three provider keys (Tinfoil, Bright Data, Firecrawl). | Keys, not sign-ins; it owns them. | Accepted. List them in its `wizard.md` secrets. |
 | F5 | `wizard-cloudflare` receives `WIZARD_OWNER_LOGINS`, an owner token and an admin token (wizard-app-manager#158). | Owner-login app; matches the rule. | Accepted. The admin token is the widest grant on the box; review its scope before launch. |
 | F6 | `browser-qa-*` and `wizard-ux-obsidian-preview` are dev containers, not part of the launch profile. | n/a | Not on tester boxes. |
@@ -61,22 +61,22 @@ Last checked: 22 Oct 2026, on Miguel's box (`oscarvps`, App Manager install, 35 
 
 ## 3. Design-level items (not yet on this box)
 
-From the Architecture check-ins on #138. Each needs a row here once it ships.
+From the Architecture check-ins on wizard-os#138. Each needs a row here once it ships.
 
 | Item | What it grants | Status |
 |---|---|---|
 | **Sign-in safety** | [1 Nov decision](DECISIONS.md#1-nov-2026--james-sign-in-safety-for-every-app-and-connector): personal accounts use paused owner-only secret entry and disposable setup; verified agent accounts may use model-blind vault login and isolated persistence. Both need encrypted canonical custody, narrow runtime grants and secret-free status. Preserve authorised writes. | Release checks must assert the ownership-aware rules; mode0600 alone is not encryption or host/model isolation. Audit priorities: [profile ownership](SIGNIN_SAFETY_AUDIT_2026-11-01.md#gap-1--retained-profiles-need-ownership-evidence), [account-class instructions](SIGNIN_SAFETY_AUDIT_2026-11-01.md#gap-2--instructions-must-distinguish-account-classes), [credential custody](SIGNIN_SAFETY_AUDIT_2026-11-01.md#gap-3--credential-custody-and-authority). Not yet a compliance claim. |
-| Share grants (#80, PERMISSIONS "Share grants") | The Claude login folder becomes a bind mount into Hermes: a file path, not an API. | Within the rule (agent + its connection app). Ships with wizard-app-manager#159. |
-| ChatGPT gateway (#79) | `wizard-chatgpt:8801/v1` injects the real token for **any caller holding the per-install local key**. | Who gets that key is the boundary. Before launch it must be only the agent. |
+| Share grants (DECISIONS #80, PERMISSIONS "Share grants") | The Claude login folder becomes a bind mount into Hermes: a file path, not an API. | Within the rule (agent + its connection app). Ships with wizard-app-manager#159. |
+| ChatGPT gateway (DECISIONS #79) | `wizard-chatgpt:8801/v1` injects the real token for **any caller holding the per-install local key**. | Who gets that key is the boundary. Before launch it must be only the agent. |
 | Heavy relay (wizard-agent-service#87) | The worker drives a Docker daemon; job containers get open internet and no CPU quota. | Off by default. Must stay off on launch builds, or ship with egress limits. |
-| Private-agent second ingress (#81, #147) | A private-only credential for `/wizard/standard-chats/mcp` (read-only standard chats). | Opt-in, per agent, checked per call (wizard-agent-service#84). |
-| Per-app grant keys (PERMISSIONS v0.2, #129) | Key files mounted read-only into apps. | Ships with wizard-app-manager#8. |
-| Post-Setup fetches (#158) | Background image prefetch and raw.githubusercontent.com recipe fetches with no owner action. | Supply-chain dependency; pinned by commit (#125). |
+| Private-agent second ingress (DECISIONS #81, wizard-os#147) | A private-only credential for `/wizard/standard-chats/mcp` (read-only standard chats). | Opt-in, per agent, checked per call (wizard-agent-service#84). |
+| Per-app grant keys (PERMISSIONS v0.2, wizard-os#129) | Key files mounted read-only into apps. | Ships with wizard-app-manager#8. |
+| Post-Setup fetches (wizard-os#158) | Background image prefetch and raw.githubusercontent.com recipe fetches with no owner action. | Supply-chain dependency; pinned by commit (wizard-os#125). |
 | Claude auto-renew (wizard-app-store#17) | One unattended Haiku turn when the login reads expired. | `WIZARD_CLAUDE_AUTO_RENEW=0` disables. |
 
-## 4. Other #138 items
+## 4. Other wizard-os#138 items
 
 - **App Manager API lock:** done in code. `wam serve` binds `127.0.0.1` by default (`WAM_BIND`), and changes need the bearer token in `~/.wizard-os/api-token` (mode 0600 on this box). WORK_OUTSTANDING ticked.
 - **`confirm_downgrade`:** no downgrade path is left. The Agent Service refuses `confirm_downgrade: true` on a private agent (`agent.private_sealed`, `server/agents.mjs`). The flag is only a refusal now; removing it is cosmetic.
 - **Private-agent wording on alongside installs** ("API-level separation; host Hermes and host administrators can read its data"): **not found** in Wizard UX. Still open.
-- **Store lists first-party apps only until #133:** not verified here. Still open.
+- **Store lists first-party apps only until wizard-os#133:** not verified here. Still open.

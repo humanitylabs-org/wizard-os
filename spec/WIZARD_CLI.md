@@ -89,7 +89,7 @@ On an alongside box the owner installed Hermes, so WizardOS does not move it on 
 - the commit is not a full 40-character hash;
 - upstream's tag does not resolve to the pinned commit.
 
-The last check guards against the trap PR #149 found: the published v0.21.6 image was built from `a28a5d03`, not from the tag's commit `818c13be`. The command installs by tag commit and records that commit in its receipt. It never runs `hermes update`, and it never follows `main` or `latest`.
+The last check guards against the trap PR wizard-os#149 found: the published v0.21.6 image was built from `a28a5d03`, not from the tag's commit `818c13be`. The command installs by tag commit and records that commit in its receipt. It never runs `hermes update`, and it never follows `main` or `latest`.
 
 **What it updates.** It updates a Hermes that the stock installer put in place: a git checkout with a venv, such as `~/.hermes/hermes-agent` (`$WIZARD_HERMES_REPO` overrides the path). It leaves the install alone, exits 10 with `update_by_hand`, and names the target tag when any of these is true:
 

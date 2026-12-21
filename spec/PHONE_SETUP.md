@@ -1,6 +1,6 @@
 # Phone setup: use Wizard on your phone
 
-**Status: build approved by James (14 Oct 2026); contract below is the MVP. Decisions #67–#69.**
+**Status: build approved by James (14 Oct 2026); contract below is the MVP. DECISIONS #67–#69.**
 
 A new owner uses Wizard on the computer it runs on. When they want it on their phone, they open **Setup** and tap
 **Use Wizard on your phone**. Nothing about private networking happens before that tap.
@@ -13,7 +13,7 @@ from the launcher afterwards. Its home is a short checklist. MVP item: **Use Wiz
 auto-open Setup or the gesture tour. The launcher and the explicit tour action remain available. The service
 advertises this install-scoped exception as `launch_mode: "alongside"` (see [API](AGENT_SERVICE_API.md#phone-setup-companion-implementation-wizard-agent-service-24)).
 One **Recommended next** section lists optional connector apps such as
-Cloudflare and Connected accounts (#78). One tap installs the indexed release through Store/WAM and opens its
+Cloudflare and Connected accounts (DECISIONS #78). One tap installs the indexed release through Store/WAM and opens its
 sign-in; a missing reviewed release stays visibly unavailable. These connectors are not default-installed.
 After the first successful `/wizard/v1/setup/seen`, Setup requests pull-only background image caching through
 WAM's owner-only Store listener. Images alone create no Apps tiles, containers or sign-ins. ChatGPT and Claude
