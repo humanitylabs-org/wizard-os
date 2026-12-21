@@ -1,5 +1,11 @@
 # Agents working on wizard-os
 
+## Only explaining or evaluating WizardOS?
+
+Read [`README.md`](README.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), `STATUS.md` (what works today, [wizard-os#1783](https://github.com/humanitylabs-org/wizard-os/issues/1783)) and the glossary ([wizard-os#1785](https://github.com/humanitylabs-org/wizard-os/issues/1785)); everything below is the team's build process.
+
+## Building on WizardOS
+
 This repo is the shared map of WizardOS: architecture, decisions, contracts (`spec/`), style, and the checker for apps. It holds no runtime code. Read the team rules below before you start. This file is also their canonical copy.
 
 ## This repo
