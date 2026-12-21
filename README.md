@@ -65,3 +65,7 @@ Each entry's status is the one written in the spec itself: proposed, approved or
 ## Releases
 
 - `releases/` holds about 1,000 bot-generated release records (one JSON file per WizardOS release, plus the channel pointers). The current For everyone release is [`releases/stable`](releases/stable); how releases work is in [`releases/README.md`](releases/README.md). Never edit the generated files by hand.
+
+## License
+
+License: MIT (see [LICENSE](LICENSE)).
