@@ -6,6 +6,8 @@ This repo is the shared map of WizardOS, not its code: how the pieces fit, the c
 
 **Agents:** read [`AGENTS.md`](AGENTS.md) first.
 
+**New to the words?** [`docs/GLOSSARY.md`](docs/GLOSSARY.md) defines box, slot, shell, For testers and For everyone, show-and-tell, the agent and bot accounts and the team's machine names, one line each.
+
 ## Repos
 
 | Repo | What |
