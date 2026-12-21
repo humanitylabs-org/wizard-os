@@ -58,6 +58,7 @@ Generated from the rows below by `tools/decisions_in_force.py` (CI fails when it
 
 ### Apps, the Store and publishing
 
+- [DECISIONS #122](#21-dec-2026--james-decided-21-oct-our-own-code-is-mit-wizard-os1791): MIT for all first-party WizardOS repos; GPL-3.0 only for forks of GPL upstreams.
 - [DECISIONS #92](#23-oct-2026--james-apps-own-their-spoken-launch-names): Apps declare the spoken names that open them in `wizard.md` (`voice_names`).
 - [DECISIONS #84](#23-oct-2026--james--miguel-agent-apps-not-wizard-apps-launch-prep-call): Owners never see "Wizard apps". "Wizard" already names the box, the agent and the phone app.
 - [DECISIONS #83](#22-oct-2026--james-default-app-custody-by-signed-lists-and-mirrors-136): Replaces the audit's "transfer default repos to the org" line (wizard-os#136).
@@ -134,6 +135,12 @@ Also the unnumbered section [7 Nov 2026 — PROPOSED (Miguel + James, awaiting a
 [DECISIONS #45](#11-oct-2026--james-agent-state-belongs-to-wizard-specagent_statemd) by DECISIONS #102, [DECISIONS #31](#10-oct-2026--james-shell-agent-service-owner-stock-runtipi) by DECISIONS #32, [DECISIONS #12](#9-oct-2026--wizard-dev-council-and-jamess-follow-up) by DECISIONS #25, [DECISIONS #1](#9-oct-2026--wizard-dev-council-and-jamess-follow-up) by DECISIONS #32.
 Done and past: the one-off [25 Oct 2026 — James: Tuesday small-group backup/restore rele…](#25-oct-2026--james-tuesday-small-group-backuprestore-release-explicit-soak-override).
 <!-- in-force:end -->
+
+## 21 Dec 2026 — James (decided 21 Oct): our own code is MIT ([wizard-os#1791](https://github.com/humanitylabs-org/wizard-os/issues/1791))
+
+| # | Decision | Status |
+|---|---|---|
+| 122 | **MIT for all first-party WizardOS repos; GPL-3.0 only for forks of GPL upstreams.** Code the team writes is MIT (`Copyright (c) 2026 Humanity Labs`, the wizard-ux LICENSE text). A repo keeps GPL only where it carries real GPL upstream code: wizard-app-manager (the Runtipi fork, DECISIONS #32) and HeliBoard; wizard-photos stays AGPL for Immich. The app template and the app repos were relicensed in [wizard-app-manager#1245](https://github.com/humanitylabs-org/wizard-app-manager/issues/1245); this repo got its LICENSE in [wizard-os#1791](https://github.com/humanitylabs-org/wizard-os/issues/1791). | Approved by James, 21 Oct 2026 |
 
 ## 20 Dec 2026 — Miguel and James: calm WizardOS updates, For testers by default ([releases/README.md](../releases/README.md#channels-latest-and-stable), [wizard-os#1672](https://github.com/humanitylabs-org/wizard-os/issues/1672))
 
