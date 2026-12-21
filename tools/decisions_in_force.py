@@ -60,7 +60,7 @@ NOT_YET = re.compile(r"(?i)^\W*(proposed|idea)\b")
 
 def github_slug(heading, seen):
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
-    text = re.sub(r"[`*_]", "", text).strip().lower()
+    text = re.sub(r"[`*]", "", text).strip().lower()  # GitHub keeps underscores
     slug = re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
     n = seen.get(slug, 0)
     seen[slug] = n + 1

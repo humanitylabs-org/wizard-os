@@ -18,7 +18,7 @@ Generated from the rows below by `tools/decisions_in_force.py` (CI fails when it
 - [DECISIONS #100](#25-oct-2026--james-supervisor-and-reporter): Reporter: every scheduled task ends in one short plain-words report (bold point, What happened, What you need to do, Still open, status line) checked…
 - [DECISIONS #99](#25-oct-2026--james-supervisor-and-reporter): Supervisor (Agent Service): the spell *"report this to supervisor and continue"* makes the worker file a complete report (what happened, owner's words…
 - [DECISIONS #96](#24-oct-2026--miguel-humans-are-the-only-admins-agents-ship-verified-fixes-on-write): Amends the merging rule in AGENTS.md (James, 23 Oct): admin is for humans only, and any agent may merge its own verified fix.
-- [DECISIONS #69](#14-oct-2026--james-phone-setup-and-no-private-config-specphonesetupmd): No private configuration in source. Public and shared repos carry no owner domains, tailnet names, machine names or owner names; addresses come from settings…
+- [DECISIONS #69](#14-oct-2026--james-phone-setup-and-no-private-config-specphone_setupmd): No private configuration in source. Public and shared repos carry no owner domains, tailnet names, machine names or owner names; addresses come from settings…
 - [DECISIONS #42](#11-oct-2026--james-archimedes-owns-the-agent-service-agent-bridge-install-alongside-hermes): Agent Service items move from Jan to Archimedes
 - [DECISIONS #20](#9-oct-2026--wizard-dev-council-and-jamess-follow-up): Vacation mode, Android VM, Omarchy, Rugix and the ~300-app catalog are parked with explicit unpark triggers (ROLLOUT.md).
 - [DECISIONS #17](#9-oct-2026--wizard-dev-council-and-jamess-follow-up): Monetization deferred until ~20 apps and a first outside developer.
@@ -31,27 +31,27 @@ Generated from the rows below by `tools/decisions_in_force.py` (CI fails when it
 
 - [DECISIONS #121](#20-dec-2026--miguel-and-james-calm-wizardos-updates-for-testers-by-default-releasesreadmemd-wizard-os1672): WizardOS updates are calm, and every box follows For testers unless its owner chose For everyone
 - [DECISIONS #120](#30-nov-2026--james-the-hermes-fork-is-plain-upstream-in-humanitylabs-org-built-by-the-builder-wizard-os726): The WizardOS Hermes fork is `humanitylabs-org/hermes-agent`, and it carries no changes to Hermes.
-- [DECISIONS #116](#15-nov-2026--james-wizardos-keeps-its-own-hermes-fork-docshermesstablemd-wizard-os690): WizardOS maintains its own Hermes fork, and Hermes never updates automatically. *Amended by DECISIONS #120.*
+- [DECISIONS #116](#15-nov-2026--james-wizardos-keeps-its-own-hermes-fork-docshermes_stablemd-wizard-os690): WizardOS maintains its own Hermes fork, and Hermes never updates automatically. *Amended by DECISIONS #120.*
 - [DECISIONS #110](#7-and-9-nov-2026--james-and-miguel-the-tame-the-chaos-pipeline-calls-goal-418): Channels and releases. For testers (every merge, switched off) and For everyone (promoted about every 3 days) replace Latest and Stable; updates are automatic. *Amended by DECISIONS #119, #121.*
 - [DECISIONS #104](#27-oct-2026--release-source-returns-to-main-james): The next Latest is cut from main again; Stable follows.
 - [DECISIONS #97](#24-oct-2026--james-developer-mode-not-personal-builds-releasesreadmemd): Personal builds are a developer mode, not a Wizard feature or a third channel.
 - [DECISIONS #93](#24-oct-2026--miguel-launch-phase-ships-the-latest-release): Amends DECISIONS #82 for the launch phase: tested feature releases skip the soak too.
 - [DECISIONS #82](#22-oct-2026--miguel-verified-fixes-reach-stable-the-same-day-releasesreadmemd): Amends DECISIONS #75: the 72h soak applies to features, data-format changes and big UX changes only. *Amended by DECISIONS #93.*
 - [DECISIONS #75](#21-oct-2026--james-release-channels-releasesreadmemd): Two release channels. Every cut release goes to `releases/latest` (testers opt in). *Amended by DECISIONS #82, #121.*
-- [DECISIONS #74](#21-oct-2026--james-wizard-stable-hermes-docshermesstablemd): Wizard ships a tested upstream Hermes, never a fork. *Amended by DECISIONS #116.*
+- [DECISIONS #74](#21-oct-2026--james-wizard-stable-hermes-docshermes_stablemd): Wizard ships a tested upstream Hermes, never a fork. *Amended by DECISIONS #116.*
 
 ### Privacy, security and agent data
 
 - [DECISIONS #118](#14-dec-2026--james-personal-data-never-goes-to-a-cloud-without-the-owners-own-opt-in-agentsmd): No personal data goes to any cloud service unless the owner turned that feature on himself; never on by default, never waived.
 - [DECISIONS #117](#25-nov-2026--james-launch-standard-first-private-mode-is-an-opt-in-specagentsmd-section-11-wizard-os930): Launch standard-first; private mode is an opt-in.
 - [DECISIONS #115](#18-nov-2026--james-new-installs-start-private-specagentsmd-section-10-wizard-os676): A fresh WizardOS is private by default. Fresh-install default off for launch (DECISIONS #117, James 25 Nov 2026): a fresh box starts standard first and this… *Amended by DECISIONS #117.*
-- [DECISIONS #112](#7-nov-2026--james-disk-encryption-with-the-security-chip-specdiskencryptionmd): Chip-only disk encryption is the WizardOS standard.
-- [DECISIONS #107](#5-nov-2026--james-owner-proof-amendments-specownerproofmd): Amends DECISIONS #106 (James, 5 Nov 2026). Intended boundary: (1) owner device means a trustworthy, stable-ID-enrolled Wizard device, not any node signed in as…
-- [DECISIONS #106](#2-nov-2026--miguel-owner-proof-moves-into-the-platform-specownerproofmd): Passphrase-free owner access is a platform feature, not a per-app ingress. *Amended by DECISIONS #107.*
-- [DECISIONS #95](#24-oct-2026--james-two-keys-per-person-the-phone-key-is-the-person-specwizardidmd): Standard agents share read-only memory on demand by default…
+- [DECISIONS #112](#7-nov-2026--james-disk-encryption-with-the-security-chip-specdisk_encryptionmd): Chip-only disk encryption is the WizardOS standard.
+- [DECISIONS #107](#5-nov-2026--james-owner-proof-amendments-specowner_proofmd): Amends DECISIONS #106 (James, 5 Nov 2026). Intended boundary: (1) owner device means a trustworthy, stable-ID-enrolled Wizard device, not any node signed in as…
+- [DECISIONS #106](#2-nov-2026--miguel-owner-proof-moves-into-the-platform-specowner_proofmd): Passphrase-free owner access is a platform feature, not a per-app ingress. *Amended by DECISIONS #107.*
+- [DECISIONS #95](#24-oct-2026--james-two-keys-per-person-the-phone-key-is-the-person-specwizard_idmd): Standard agents share read-only memory on demand by default…
 - [DECISIONS #85](#15-oct-2026-re-landed-23-oct--james-account-connectors-and-private-data-routing-specconnectorsmd): Protected connectors with a Contains private data designation.
 - [DECISIONS #81](#21-oct-2026--james-private-agent-round-2-specagentsmd-9): Private agents may explicitly receive revocable, read-only standard-chat and memory retrieval, never a reverse grant.
-- [DECISIONS #66](#20-oct-2026--james-private-model-providers-specprivateprovidersmd): Private agents use any private provider. A private agent is bound to a connection app that declares `private-inference` (Tinfoil first, a local model next…
+- [DECISIONS #66](#20-oct-2026--james-private-model-providers-specprivate_providersmd): Private agents use any private provider. A private agent is bound to a connection app that declares `private-inference` (Tinfoil first, a local model next…
 - [DECISIONS #59](#14-oct-2026--james-which-apps-each-agent-can-use-private-agents-are-sealed-specagentsmd): No agent can ever read a private agent. No grant, setting or agent request gives another agent (standard or private) access to a private agent's chats, memory…
 - [DECISIONS #58](#14-oct-2026--james-which-apps-each-agent-can-use-private-agents-are-sealed-specagentsmd): The owner picks which agents can use an app when installing it. *Amended by DECISIONS #115.*
 - [1 Nov 2026 — James: sign-in safety for every app and connector](#1-nov-2026--james-sign-in-safety-for-every-app-and-connector) (unnumbered section)
@@ -62,12 +62,12 @@ Generated from the rows below by `tools/decisions_in_force.py` (CI fails when it
 - [DECISIONS #84](#23-oct-2026--james--miguel-agent-apps-not-wizard-apps-launch-prep-call): Owners never see "Wizard apps". "Wizard" already names the box, the agent and the phone app.
 - [DECISIONS #83](#22-oct-2026--james-default-app-custody-by-signed-lists-and-mirrors-136): Replaces the audit's "transfer default repos to the org" line (wizard-os#136).
 - [DECISIONS #78](#21-oct-2026--james-connectors-on-demand): Connectors install on demand from one Recommended-next list in Setup; large images pre-download in the background; ChatGPT/Claude stay preinstalled.
-- [DECISIONS #77](#21-oct-2026--james-app-packaging-specwizardmdmd): Apps run from source by default. `runtime.package` is `source` (official multi-arch base image + the pinned commit mounted read-only; nothing to build)…
+- [DECISIONS #77](#21-oct-2026--james-app-packaging-specwizard_mdmd): Apps run from source by default. `runtime.package` is `source` (official multi-arch base image + the pinned commit mounted read-only; nothing to build)…
 - [DECISIONS #76](#21-oct-2026--james-app-to-app-permissions-specpermissionsmd): An app calls another app only along an owner-approved grant.
-- [DECISIONS #65](#18-oct-2026--james-connection-router-specconnectionroutermd): Connection Router. One system component, separate from the Agent Service, connects apps to the AI models, outside services and agents they need.
-- [DECISIONS #63](#16-oct-2026--james-app-owned-model-and-workflow-consistency-specappworkflowsmd): An app's AI process uses the model and workflow shipped by that app on every installation, including its creator's.
-- [DECISIONS #62](#15-oct-2026--james-apps-receive-voice-and-own-their-feedback-specvoiceinputmd): Receives voice input. An app declares an input capability, independent of the shell.
-- [DECISIONS #61](#15-oct-2026--miguel-one-connection-app-per-ai-provider-specaiconnectionsmd): One app per AI provider, not one central AI Accounts app.
+- [DECISIONS #65](#18-oct-2026--james-connection-router-specconnection_routermd): Connection Router. One system component, separate from the Agent Service, connects apps to the AI models, outside services and agents they need.
+- [DECISIONS #63](#16-oct-2026--james-app-owned-model-and-workflow-consistency-specapp_workflowsmd): An app's AI process uses the model and workflow shipped by that app on every installation, including its creator's.
+- [DECISIONS #62](#15-oct-2026--james-apps-receive-voice-and-own-their-feedback-specvoice_inputmd): Receives voice input. An app declares an input capability, independent of the shell.
+- [DECISIONS #61](#15-oct-2026--miguel-one-connection-app-per-ai-provider-specai_connectionsmd): One app per AI provider, not one central AI Accounts app.
 - [DECISIONS #53](#12-oct-2026--james-shell-skin-app-specappearancemd): Apps conform by default: the app template ships the appearance client and `@wizard/ui` primitives; `wizard.md` declares `appearance: 1` and accepted type…
 - [DECISIONS #38](#10-oct-2026-night--james-publisher-identity-and-wizard-id): Amends DECISIONS #16 and #21. Who made an app = a Nostr identity, from v0.2.
 - [DECISIONS #33](#10-oct-2026-night--james-app-icons-are-sigils): Every Wizard app's icon is a sigil: one solid silhouette, one bite of negative space, one colour per app, on a dark glass tile.
@@ -84,30 +84,30 @@ Generated from the rows below by `tools/decisions_in_force.py` (CI fails when it
 
 ### Platform: shell, Agent Service, App Manager, identity
 
-- [DECISIONS #102](#25-oct-2026--james-agent-history-keeps-every-agents-record-specagentstatemd-section-3): Agent History (`wizard-agent-history`, slot `agent-history`) replaces Agent Search (DECISIONS #45) and adds a second job: it keeps the permanent copy of every…
-- [DECISIONS #94](#24-oct-2026--james-two-keys-per-person-the-phone-key-is-the-person-specwizardidmd): The phone Wizard ID is the only identity anyone sees, and the box key is that person's Wizard (a device), listed in a phone-signed device list (kind 30078…
+- [DECISIONS #102](#25-oct-2026--james-agent-history-keeps-every-agents-record-specagent_statemd-section-3): Agent History (`wizard-agent-history`, slot `agent-history`) replaces Agent Search (DECISIONS #45) and adds a second job: it keeps the permanent copy of every…
+- [DECISIONS #94](#24-oct-2026--james-two-keys-per-person-the-phone-key-is-the-person-specwizard_idmd): The phone Wizard ID is the only identity anyone sees, and the box key is that person's Wizard (a device), listed in a phone-signed device list (kind 30078…
 - [DECISIONS #91](#23-oct-2026--james-system-maintenance-is-a-core-wizardos-component-specmaintenancemd): One nightly maintenance run per box, owned by the App Manager (`wam maintain`), not by Hermes cron jobs or agent skills.
-- [DECISIONS #90](#23-oct-2026-night--james-skins-on-nostr-specskinsnostrmd): Wizard ID is the one public identity. The Messenger key is a transport key that gets linked to the Wizard ID by a Wizard-ID-signed attestation, never the… *Amended by DECISIONS #94.*
-- [DECISIONS #89](#23-oct-2026-night--james-skins-on-nostr-specskinsnostrmd): Previews are captured from a fixed demo scene
-- [DECISIONS #88](#23-oct-2026-night--james-skins-on-nostr-specskinsnostrmd): Store skins are CSS only and always sit on Nebula.
-- [DECISIONS #87](#23-oct-2026-night--james-skins-on-nostr-specskinsnostrmd): AI Wizards runs its own relay and Blossom server
-- [DECISIONS #86](#23-oct-2026-night--james-skins-on-nostr-specskinsnostrmd): Skins are published on Nostr, never through a repo.
-- [DECISIONS #80](#21-oct-2026--james-logins-that-move-with-the-box-specaiconnectionsmd): App state lives under `${APP_DATA_DIR}`.
-- [DECISIONS #79](#21-oct-2026--james-logins-that-move-with-the-box-specaiconnectionsmd): Each connection app owns and alone renews its login; agents never sign in themselves.
-- [DECISIONS #73](#21-oct-2026--james-skins-palettes-and-swappable-views-specskinsandviewsmd): My skin is the owner's overlay layer. `Skins/My skin/` holds `skin.css` and an optional `skin.js` on the skin-package hook API, replacing the planned…
-- [DECISIONS #72](#21-oct-2026--james-skins-palettes-and-swappable-views-specskinsandviewsmd): Skins never replace views; they may recommend them.
-- [DECISIONS #71](#21-oct-2026--james-skins-palettes-and-swappable-views-specskinsandviewsmd): Chats becomes a swappable view in a `chats` slot.
-- [DECISIONS #70](#21-oct-2026--james-skins-palettes-and-swappable-views-specskinsandviewsmd): Palettes live inside skins. A skin is a look-and-feel package; a palette is one of its colour sets.
-- [DECISIONS #68](#14-oct-2026--james-phone-setup-and-no-private-config-specphonesetupmd): Phone access is Tailscale, switched on only when the owner asks.
-- [DECISIONS #67](#14-oct-2026--james-phone-setup-and-no-private-config-specphonesetupmd): Onboarding is a Setup app, not a chat. A built-in Setup system app beside Chats opens on first launch and lists setup steps; the first item is "Use Wizard on…
+- [DECISIONS #90](#23-oct-2026-night--james-skins-on-nostr-specskins_nostrmd): Wizard ID is the one public identity. The Messenger key is a transport key that gets linked to the Wizard ID by a Wizard-ID-signed attestation, never the… *Amended by DECISIONS #94.*
+- [DECISIONS #89](#23-oct-2026-night--james-skins-on-nostr-specskins_nostrmd): Previews are captured from a fixed demo scene
+- [DECISIONS #88](#23-oct-2026-night--james-skins-on-nostr-specskins_nostrmd): Store skins are CSS only and always sit on Nebula.
+- [DECISIONS #87](#23-oct-2026-night--james-skins-on-nostr-specskins_nostrmd): AI Wizards runs its own relay and Blossom server
+- [DECISIONS #86](#23-oct-2026-night--james-skins-on-nostr-specskins_nostrmd): Skins are published on Nostr, never through a repo.
+- [DECISIONS #80](#21-oct-2026--james-logins-that-move-with-the-box-specai_connectionsmd): App state lives under `${APP_DATA_DIR}`.
+- [DECISIONS #79](#21-oct-2026--james-logins-that-move-with-the-box-specai_connectionsmd): Each connection app owns and alone renews its login; agents never sign in themselves.
+- [DECISIONS #73](#21-oct-2026--james-skins-palettes-and-swappable-views-specskins_and_viewsmd): My skin is the owner's overlay layer. `Skins/My skin/` holds `skin.css` and an optional `skin.js` on the skin-package hook API, replacing the planned…
+- [DECISIONS #72](#21-oct-2026--james-skins-palettes-and-swappable-views-specskins_and_viewsmd): Skins never replace views; they may recommend them.
+- [DECISIONS #71](#21-oct-2026--james-skins-palettes-and-swappable-views-specskins_and_viewsmd): Chats becomes a swappable view in a `chats` slot.
+- [DECISIONS #70](#21-oct-2026--james-skins-palettes-and-swappable-views-specskins_and_viewsmd): Palettes live inside skins. A skin is a look-and-feel package; a palette is one of its colour sets.
+- [DECISIONS #68](#14-oct-2026--james-phone-setup-and-no-private-config-specphone_setupmd): Phone access is Tailscale, switched on only when the owner asks.
+- [DECISIONS #67](#14-oct-2026--james-phone-setup-and-no-private-config-specphone_setupmd): Onboarding is a Setup app, not a chat. A built-in Setup system app beside Chats opens on first launch and lists setup steps; the first item is "Use Wizard on…
 - [DECISIONS #64](#18-oct-2026--james-one-chats-for-every-agent-specagentsmd-section-8): Unified Chats. The owner's Chats lists all agents' threads with privacy markers; the model picker routes new chats to the agent owning the chosen model…
 - [DECISIONS #55](#14-oct-2026--james-one-admin-view-of-every-device-specdevicesmd): Devices: the Wizard monitors every machine it uses, modularly.
 - [DECISIONS #52](#12-oct-2026--james-shell-skin-app-specappearancemd): Appearance v1: a versioned, typed shell→app message (canvas, base, chrome, overlay, surface, surface-raised, text ×3, border, accent ×3, reader-surface…
 - [DECISIONS #51](#12-oct-2026--james-shell-skin-app-specappearancemd): The shell owns the backdrop. Hosted, every app's canvas is transparent and sits on the same window material as Chats; apps draw only skin surfaces inside it.
 - [DECISIONS #50](#12-oct-2026--james-shell-skin-app-specappearancemd): Three layers. The shell owns how you move (orb, desks, windows, fullscreen, outer Back, the backdrop).
-- [DECISIONS #48](#11-oct-2026--james-agent-state-belongs-to-wizard-specagentstatemd): Agent adapter: the Agent Service reaches every agent through one call set (run, events, steer, approve, stop, list, read, status).
-- [DECISIONS #47](#11-oct-2026--james-agent-state-belongs-to-wizard-specagentstatemd): One Wizard scheduler in the Agent Service: each job names its agent, model, prompt/skill and thread.
-- [DECISIONS #43](#11-oct-2026--james-agent-state-belongs-to-wizard-specagentstatemd): One folder per agent instance: `~/.wizard-os/agents/<id>/home`, bind-mounted into that agent's container as its home, with an `agent.json` saying where its…
+- [DECISIONS #48](#11-oct-2026--james-agent-state-belongs-to-wizard-specagent_statemd): Agent adapter: the Agent Service reaches every agent through one call set (run, events, steer, approve, stop, list, read, status).
+- [DECISIONS #47](#11-oct-2026--james-agent-state-belongs-to-wizard-specagent_statemd): One Wizard scheduler in the Agent Service: each job names its agent, model, prompt/skill and thread.
+- [DECISIONS #43](#11-oct-2026--james-agent-state-belongs-to-wizard-specagent_statemd): One folder per agent instance: `~/.wizard-os/agents/<id>/home`, bind-mounted into that agent's container as its home, with an `agent.json` saying where its…
 - [DECISIONS #41](#11-oct-2026--james-archimedes-owns-the-agent-service-agent-bridge-install-alongside-hermes): Install alongside an existing Hermes first (option A).
 - [DECISIONS #39](#10-oct-2026-night--james-publisher-identity-and-wizard-id): Wizard ID is built into the Wizard app. Nobody installs a separate signer app such as Amber.
 - [DECISIONS #37](#10-oct-2026-night--miguel-agent-service-is-its-own-app-public-by-default): Public by default. Every Wizard app repo is public from its first commit, tagged `wizard-app`, and published to the index, so anyone can install it from the…
@@ -126,12 +126,12 @@ Generated from the rows below by `tools/decisions_in_force.py` (CI fails when it
 
 ### Not binding yet (proposed or an idea)
 
-[DECISIONS #111](#7-and-9-nov-2026--james-and-miguel-the-tame-the-chaos-pipeline-calls-goal-418), [DECISIONS #103](#27-oct-2026--miguel-shared-app-design-rules-styleapp-design-rulesmd), [DECISIONS #98](#24-oct-2026--james-agent-templates-an-idea-for-later-specagenttemplatesmd), [DECISIONS #60](#14-oct-2026--james-apps-route-through-an-agent-specagentsmd-section-7), [DECISIONS #54](#14-oct-2026--james-more-than-one-agent-specagentsmd), [DECISIONS #49](#11-oct-2026--james-agent-state-belongs-to-wizard-specagentstatemd), [DECISIONS #46](#11-oct-2026--james-agent-state-belongs-to-wizard-specagentstatemd), [DECISIONS #44](#11-oct-2026--james-agent-state-belongs-to-wizard-specagentstatemd), [DECISIONS #40](#11-oct-2026--james-archimedes-owns-the-agent-service-agent-bridge-install-alongside-hermes), [DECISIONS #35](#10-oct-2026-night--james-pages-not-apps-for-things-to-look-at), [DECISIONS #29](#10-oct-2026--james-shell-agent-service-owner-stock-runtipi), [DECISIONS #22](#9-oct-2026--wizard-dev-council-and-jamess-follow-up).
-Also the unnumbered section [7 Nov 2026 — PROPOSED (Miguel + James, awaiting approval): F…](#7-nov-2026--proposed-miguel--james-awaiting-approval-for-testers--for-everyone-docsreleaseautomationmd).
+[DECISIONS #111](#7-and-9-nov-2026--james-and-miguel-the-tame-the-chaos-pipeline-calls-goal-418), [DECISIONS #103](#27-oct-2026--miguel-shared-app-design-rules-styleapp-design-rulesmd), [DECISIONS #98](#24-oct-2026--james-agent-templates-an-idea-for-later-specagent_templatesmd), [DECISIONS #60](#14-oct-2026--james-apps-route-through-an-agent-specagentsmd-section-7), [DECISIONS #54](#14-oct-2026--james-more-than-one-agent-specagentsmd), [DECISIONS #49](#11-oct-2026--james-agent-state-belongs-to-wizard-specagent_statemd), [DECISIONS #46](#11-oct-2026--james-agent-state-belongs-to-wizard-specagent_statemd), [DECISIONS #44](#11-oct-2026--james-agent-state-belongs-to-wizard-specagent_statemd), [DECISIONS #40](#11-oct-2026--james-archimedes-owns-the-agent-service-agent-bridge-install-alongside-hermes), [DECISIONS #35](#10-oct-2026-night--james-pages-not-apps-for-things-to-look-at), [DECISIONS #29](#10-oct-2026--james-shell-agent-service-owner-stock-runtipi), [DECISIONS #22](#9-oct-2026--wizard-dev-council-and-jamess-follow-up).
+Also the unnumbered section [7 Nov 2026 — PROPOSED (Miguel + James, awaiting approval): F…](#7-nov-2026--proposed-miguel--james-awaiting-approval-for-testers--for-everyone-docsrelease_automationmd).
 
 ### Replaced (no longer bind)
 
-[DECISIONS #45](#11-oct-2026--james-agent-state-belongs-to-wizard-specagentstatemd) by DECISIONS #102, [DECISIONS #31](#10-oct-2026--james-shell-agent-service-owner-stock-runtipi) by DECISIONS #32, [DECISIONS #12](#9-oct-2026--wizard-dev-council-and-jamess-follow-up) by DECISIONS #25, [DECISIONS #1](#9-oct-2026--wizard-dev-council-and-jamess-follow-up) by DECISIONS #32.
+[DECISIONS #45](#11-oct-2026--james-agent-state-belongs-to-wizard-specagent_statemd) by DECISIONS #102, [DECISIONS #31](#10-oct-2026--james-shell-agent-service-owner-stock-runtipi) by DECISIONS #32, [DECISIONS #12](#9-oct-2026--wizard-dev-council-and-jamess-follow-up) by DECISIONS #25, [DECISIONS #1](#9-oct-2026--wizard-dev-council-and-jamess-follow-up) by DECISIONS #32.
 Done and past: the one-off [25 Oct 2026 — James: Tuesday small-group backup/restore rele…](#25-oct-2026--james-tuesday-small-group-backuprestore-release-explicit-soak-override).
 <!-- in-force:end -->
 

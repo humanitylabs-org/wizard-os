@@ -130,6 +130,8 @@ class InForce(unittest.TestCase):
                          "23-oct-2026--james--miguel-x-amd")
         self.assertEqual(inforce.github_slug("9 Oct 2026 — Wizard Dev Council and James's follow-up", seen),
                          "9-oct-2026--wizard-dev-council-and-jamess-follow-up-1")
+        self.assertEqual(inforce.github_slug("18 Oct 2026 — James: Router ([spec/CONNECTION_ROUTER.md](x))", seen),
+                         "18-oct-2026--james-router-specconnection_routermd")
 
 
 class RepoDecisions(unittest.TestCase):
