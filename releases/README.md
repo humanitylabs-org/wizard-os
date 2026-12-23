@@ -205,6 +205,18 @@ release train's cut rewrites each moved repo to its new name (same commit) befor
 the Hermes recipe (`default_apps.agent`): `releases/hermes-lock.json` pins its name too, so a move there is printed as
 `MOVED`, not failed or rewritten, until the lock moves.
 
+## Default app pins (wizard-os#1819)
+
+Each cut copies `default_apps` forward from latest and moves only the shell, Agent Service and Hermes rows, so a
+default app never moved on its own (Browser stayed on `oscarhenrycollins/browser` 155.0.8059.40, without the sign-in
+handoff, long after `humanitylabs-org/browser` 155.0.8059.46 had it). Never hand-cut a release to move one: the
+train cuts every ~30 minutes and takes the number first. Change its row in `releases/default-app-pins.json` by PR
+instead. Every cut copies each row there into the release, a changed row alone is a reason to cut For testers, and
+the name says `browser 155.0.8059.40 -> 155.0.8059.46`. A row whose app now lives in a different repo (a fork, not a
+GitHub move) lists the old one in `"replaces"`, so App Manager boxes that installed it from there take the release
+update (wizard-app-manager#1785). Stock Runtipi boxes follow the store generated from latest. `shell`,
+`agent-service` and `agent` are refused here: they move with their component or `releases/hermes-lock.json`.
+
 ## Channels: latest and stable
 
 DECISIONS #75 (James, 21 Oct 2026), default amended by #121 (James, 20 Dec 2026). Two

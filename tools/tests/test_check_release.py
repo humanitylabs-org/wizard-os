@@ -20,7 +20,8 @@ def run(*args):
 
 class Shape(unittest.TestCase):
     def test_every_release_file_has_a_valid_shape(self):
-        files = sorted(p for p in (ROOT / "releases").glob("*.json") if p.name != 'hermes-lock.json')
+        files = sorted(p for p in (ROOT / "releases").glob("*.json")
+                       if p.name not in ('hermes-lock.json', 'default-app-pins.json'))
         files += sorted((ROOT / "releases" / "candidates").glob("*.json"))
         self.assertTrue(files)
         for f in files:
