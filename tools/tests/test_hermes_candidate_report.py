@@ -36,7 +36,7 @@ class CandidateReport(unittest.TestCase):
     def test_no_false_ready_from_a_record_filename(self):
         blocked = h.gates({"commit": SHA}, {"commit": SHA}, "docs/acceptance/hermes-v0.22.2.md", [])
         self.assertTrue(any("exact image digest" in b for b in blocked))
-        self.assertTrue(any("James" in b for b in blocked))
+        self.assertTrue(any("Miguel or Jan" in b for b in blocked))
         self.assertTrue(any("soak" in b for b in blocked))
 
     def test_missing_or_mismatched_image_provenance_blocks(self):

@@ -92,7 +92,7 @@ def gates(candidate, img, record, risk):
         blocked.append(f"{len(risk)} open version-mentioned risk-search hit(s) need adjudication; these are not confirmed regressions")
     blocked += ["unversioned upstream issue/fix-churn review not yet signed off",
                 "two-to-three-day Archimedes soak not yet signed off (no install authorized)",
-                "James has not approved promotion"]
+                "Miguel or Jan have not given the go (DECISIONS #123)"]
     return blocked
 
 

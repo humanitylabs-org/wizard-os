@@ -54,7 +54,7 @@ def build(base: dict, a: argparse.Namespace) -> dict:
             else f"upstream {a.base_tag} plus Wizard's local edits")
     rel["about"] = (f"Candidate only (wizard-os#723, #726): {base['version']} with Hermes built in the WizardOS fork "
                     f"{a.fork_repo}@{a.fork_commit[:10]} ({what}). "
-                    "Not latest, not stable: Telos first, then Miguel and the testers, soak, then James's yes.")
+                    "Not latest, not stable: Miguel's or Jan's go, For testers, soak, then their yes (DECISIONS #123).")
     rel["hermes"] = {
         "tag": a.base_tag,
         "commit": base_commit,
