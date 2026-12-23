@@ -421,7 +421,9 @@ def plan(work: Path, any_merge: bool = False) -> dict:
                 out["moves"][comp] = pub
     # A lock move alone (James moved the Hermes pin) is cut too, with no component move (wizard-app-manager#856).
     out["lock_moves"] = lock_moves(L) if any_merge else []
-    if out["moves"] or out["lock_moves"]:
+    # So is a default app pin move (releases/default-app-pins.json, wizard-os#1819).
+    out["pin_moves"] = pin_moves(L) if any_merge else []
+    if out["moves"] or out["lock_moves"] or out["pin_moves"]:
         out["candidate"], out["cut"] = next_version(wos), True
     elif out["waiting_fixes"] and _key(latest) > _key(stable):
         out["candidate"], out["cut"] = latest, False
@@ -468,6 +470,45 @@ def lock_moves(L: dict) -> list[str]:
     return out
 
 
+# releases/default-app-pins.json: default app rows every cut copies into the release (wizard-os#1819). The train copies
+# default_apps forward from latest and moves only the shell, Agent Service and Hermes rows, so a default app whose fix
+# lives in a new repo (Browser's sign-in handoff in humanitylabs-org/browser) reached no box: a hand-cut release races the
+# train for its number. A PR to this file moves the pin instead; the next For testers cut carries it.
+DEFAULT_APP_PINS = Path(__file__).resolve().parents[1] / "releases" / "default-app-pins.json"
+PIN_ROW_KEYS = ("app", "repo", "index_version", "commit")
+PIN_SLOTS_ELSEWHERE = {"shell", "agent-service", "agent"}     # move with their component or the Hermes lock
+
+
+def pins_doc(path: Path | None = None) -> dict:
+    """The default app pins beside this script, validated: {slot: release row}. A missing file pins nothing."""
+    path = path or DEFAULT_APP_PINS
+    if not path.is_file():
+        return {}
+    rows = json.loads(path.read_text()).get("default_apps") or {}
+    for slot, row in rows.items():
+        if slot in PIN_SLOTS_ELSEWHERE:
+            raise ValueError(f"{path.name}: {slot} moves with its component or the Hermes lock, not here")
+        missing = [k for k in PIN_ROW_KEYS if not isinstance(row.get(k), str) or not row[k]]
+        if missing:
+            raise ValueError(f"{path.name}: default_apps.{slot} lacks {', '.join(missing)}")
+        if not re.fullmatch(r"[0-9a-f]{40}", row["commit"]):
+            raise ValueError(f"{path.name}: default_apps.{slot}.commit is not a full commit")
+        if not all(isinstance(r, str) and r.count("/") == 1 for r in row.get("replaces", [])):
+            raise ValueError(f"{path.name}: default_apps.{slot}.replaces must list owner/repo names")
+    return rows
+
+
+def pin_moves(L: dict, pins: dict | None = None) -> list[str]:
+    """What a cut must move to follow releases/default-app-pins.json; a pin move alone is a reason to cut."""
+    pins, out = pins_doc() if pins is None else pins, []
+    for slot, row in pins.items():
+        have = (L.get("default_apps") or {}).get(slot) or {}
+        if any(have.get(k) != row.get(k) for k in (*PIN_ROW_KEYS, "replaces")):
+            out.append(f"{slot} {have.get('index_version') or 'none'} -> {row['index_version']}"
+                       + (f" ({have.get('repo')} -> {row['repo']})" if have.get("repo") not in (None, row["repo"]) else ""))
+    return out
+
+
 def candidate_json(L: dict, version: str, moves: dict, stable: str, notes: list[str]) -> dict:
     d = json.loads(json.dumps(L))
     d["version"] = version
@@ -509,6 +550,10 @@ def candidate_json(L: dict, version: str, moves: dict, stable: str, notes: list[
         d["hermes"] = json.loads(json.dumps(lock["hermes"]))
     if isinstance(agent, dict) and agent.get("app") == recipe["app"] and agent.get("commit") != recipe["commit"]:
         agent.update(repo=recipe["repo"], commit=recipe["commit"], index_version=recipe["index_version"])
+    pins = pins_doc()
+    names += pin_moves(d, pins)
+    for slot, row in pins.items():
+        d.setdefault("default_apps", {})[slot] = json.loads(json.dumps(row))
     d["name"] = f"WizardOS {version} — {L['version']} with " + ", ".join(names) + " (fixes)"
     d["about"] = (f"Latest {L['version']} with " + ", ".join(names) + ". Cut by the release train for merged "
                   "Recommended fixes: " + "; ".join(notes) + f". Stable stays {stable} until the installed upgrade test passes.")
@@ -1399,7 +1444,9 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
     branch_cut, branch_promo = f"release/{V}-train", f"promote/{V}-train"
     if p["cut"]:
         C = candidate_json(L, V, p["moves"], stable, fix_notes or (
-            ["the shared Hermes lock moved"] if p.get("lock_moves") else ["no fix (forced proof run)"]))
+            ["the shared Hermes lock moved"] if p.get("lock_moves") else
+            ["default app pins moved (releases/default-app-pins.json)"] if p.get("pin_moves") else
+            ["no fix (forced proof run)"]))
         moved = follow_repo_moves(C)
         if moved:
             C["notes"] += " Repos renamed to where GitHub moved them (same commits): " + "; ".join(moved) + "."

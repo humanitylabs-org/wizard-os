@@ -85,7 +85,8 @@ class Candidate(unittest.TestCase):
         self.assertEqual(C["default_apps"]["agent-service"]["commit"], "f" * 40)
         for key in ("components", "images", "default_apps"):
             for name in self.L[key]:
-                if name not in ("wizard-agent-service", "agent-service", "agent"):
+                if name not in ("wizard-agent-service", "agent-service", "agent") and \
+                        not (key == "default_apps" and name in rt.pins_doc()):     # follows releases/default-app-pins.json
                     self.assertEqual(C[key][name], self.L[key][name], f"{key}.{name} must not move")
         for key in set(self.L) - {"version", "name", "date", "about", "notes", "components", "images", "default_apps",
                                   "hermes"}:
@@ -139,7 +140,77 @@ class Candidate(unittest.TestCase):
         src = (HERE.parent / "release_train.py").read_text()
         block = src[src.index("def plan("):src.index("def next_version(")]
         self.assertIn('out["lock_moves"] = lock_moves(L) if any_merge else []', block)
-        self.assertIn('if out["moves"] or out["lock_moves"]:', block)
+        self.assertIn('if out["moves"] or out["lock_moves"] or out["pin_moves"]:', block)
+
+
+class DefaultAppPins(unittest.TestCase):
+    # wizard-os#1819: Browser's sign-in handoff lives in humanitylabs-org/browser, but every cut copied latest's
+    # oscarhenrycollins/browser row forward, and a hand-cut release lost its number to the train.
+    def setUp(self):
+        latest = (ROOT / "releases" / "latest").read_text().strip()
+        self.L = json.loads((ROOT / "releases" / f"{latest}.json").read_text())
+        self.pins = rt.pins_doc()
+
+    def test_the_pins_file_moves_browser_to_the_handoff_repo(self):
+        row = self.pins["browser"]
+        self.assertEqual((row["repo"], row["index_version"], row["commit"]),
+                         ("humanitylabs-org/browser", "155.0.8059.46", "3a347778eee247833b0519a324475707ccb369c6"))
+        self.assertEqual(row["replaces"], ["oscarhenrycollins/browser"])
+
+    def test_a_cut_carries_every_pin_and_still_passes_check_release(self):
+        L = json.loads(json.dumps(self.L))
+        L["default_apps"]["browser"] = {"app": "browser", "repo": "oscarhenrycollins/browser",
+                                        "index_version": "155.0.8059.40", "commit": "4c" + "0" * 38}
+        self.assertTrue(rt.pin_moves(L))
+        C = rt.candidate_json(L, "9.9.9", {}, "0.0.1", ["default app pins moved (releases/default-app-pins.json)"])
+        for slot, row in self.pins.items():
+            self.assertEqual(C["default_apps"][slot], row)
+        self.assertIn("browser 155.0.8059.40 -> 155.0.8059.46", C["name"])
+        self.assertEqual(rt.pin_moves(C), [])
+        for slot in ("shell", "agent-service", "agent", "files"):
+            self.assertEqual(C["default_apps"][slot], L["default_apps"][slot])
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "9.9.9.json"
+            p.write_text(json.dumps(C, indent=2) + "\n")
+            r = subprocess.run([sys.executable, str(HERE.parent / "check_release.py"), "--offline", str(p)],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_release_already_on_the_pins_moves_nothing(self):
+        C = rt.candidate_json(self.L, "9.9.9", {}, "0.0.1", [])
+        self.assertEqual(rt.candidate_json(C, "9.9.10", {}, "0.0.1", [])["default_apps"], C["default_apps"])
+        self.assertEqual(rt.pin_moves(C), [])
+
+    def test_bad_pin_files_are_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "pins.json"
+            self.assertEqual(rt.pins_doc(p), {})
+            row = dict(self.pins["browser"])
+            for bad in ({"agent": row}, {"browser": {**row, "commit": "3a34777"}},
+                        {"browser": {k: v for k, v in row.items() if k != "repo"}},
+                        {"browser": {**row, "replaces": ["oscarhenrycollins"]}}):
+                p.write_text(json.dumps({"default_apps": bad}))
+                with self.assertRaises(ValueError):
+                    rt.pins_doc(p)
+
+    def test_a_pin_move_alone_is_a_reason_to_cut(self):
+        S = json.loads(json.dumps(self.L))
+        files = {"releases/stable": "1.0.0\n", "releases/latest": "1.0.0\n", "releases/1.0.0.json": json.dumps(S)}
+        with mock.patch.object(rt, "clone", return_value=Path("/nonexistent")), \
+                mock.patch.object(rt, "show", side_effect=lambda repo, ref, path: files[path]), \
+                mock.patch.object(rt, "merged_prs", return_value=[]), \
+                mock.patch.object(rt, "is_ancestor", return_value=True), \
+                mock.patch.object(rt, "sh", return_value=""), \
+                mock.patch.object(rt, "lock_moves", return_value=[]), \
+                mock.patch.object(rt, "pin_moves", return_value=["browser 155.0.8059.40 -> 155.0.8059.46"]), \
+                mock.patch.object(rt, "published", return_value=None), \
+                mock.patch.object(rt, "published_wam", return_value=None), \
+                mock.patch.object(rt, "published_host", return_value=None), \
+                mock.patch.object(rt, "next_version", return_value="1.0.1"):
+            cut = rt.plan(Path("/tmp"), any_merge=True)
+            fixes_only = rt.plan(Path("/tmp"), any_merge=False)
+        self.assertEqual((cut["candidate"], cut["cut"]), ("1.0.1", True))
+        self.assertFalse(fixes_only["cut"])
 
 
 class Troubleshooter(unittest.TestCase):

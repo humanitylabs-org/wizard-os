@@ -1,0 +1,13 @@
+{
+  "about": "Default app rows the release train copies into every cut (tools/release_train.py pins_doc, wizard-os#1819). Change a row here by PR; the next For testers cut carries it. shell, agent-service and agent are not listed: they move with their component or releases/hermes-lock.json.",
+  "default_apps": {
+    "browser": {
+      "app": "browser",
+      "repo": "humanitylabs-org/browser",
+      "index_version": "155.0.8059.46",
+      "commit": "3a347778eee247833b0519a324475707ccb369c6",
+      "replaces": ["oscarhenrycollins/browser"],
+      "note": "humanitylabs-org/browser main 3a347778: owner sign-in handoff (/consumer/v1/handoff) and internal_port 9222, so apps' grants files carry the Browser address (Refs humanitylabs-org/wizard-social#11). Replaces the old store Browser oscarhenrycollins/browser 155.0.8059.40 (wizard-os#1819)."
+    }
+  }
+}
