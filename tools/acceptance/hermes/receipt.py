@@ -31,7 +31,7 @@ def receipt(r, cand, frm, vm, host, note=""):
     ok = all(c["pass"] for c in checks) and [c["check"] for c in checks] == expected
     routes = next((c for c in checks if c["check"].startswith("A real chat")), None)
     model = "deterministic fake (fake_model.py)" + (
-        "; real Claude and ChatGPT routes for the route check" if routes and routes.get("status") != "not-run"
+        "; the routes given in ROUTES for the route check" if routes and routes.get("status") != "not-run"
         else "; no real routes given")
     lines = [f"# Hermes stable-candidate test — {'PASS' if ok else 'FAIL'}", "", pros_cons(note, checks),
              "## Run", "",
