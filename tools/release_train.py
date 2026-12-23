@@ -1407,7 +1407,8 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
             step(f"{version} soaked {'0h (immediate hotfix)' if hours is None else f'{hours:.0f}h'} on For testers; no open "
                  f"{BLOCKER_LABEL}{f'; hotfix lane: {_hf_names(hotfixes)}' if hotfixes else ''}"
                  f"{f' (soak by cut age, wizard-os#416: latest {latest} is newer)' if version != latest else ''}")
-    step(f"stable {stable}, latest {latest}; waiting fixes: {len(p['waiting_fixes'])}; to move: {sorted(p['moves'])}")
+    step(f"stable {stable}, latest {latest}; waiting fixes: {len(p['waiting_fixes'])}; to move: {sorted(p['moves'])}"
+         + "".join(f"; {m}" for m in p.get("lock_moves", []) + p.get("pin_moves", [])))
     for m in p["manual"] + p["unpublished"]:
         step(f"not in this train: {m}")
     if not p["candidate"]:
