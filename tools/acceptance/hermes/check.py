@@ -40,6 +40,7 @@ SETTLE_TURNS = 3  # ordinary turns the compaction check allows before the compac
 COST_MAX_RATIO = 1.25  # a candidate may cost at most 25% more prompt tokens per turn than today's pin
 ROUTE_KINDS = ("claude", "chatgpt")  # every candidate has a real chat on each of these (wizard-os#1817)
 ROUTE_REPLY = "HS-ROUTE-OK"
+ROUTE_ASK = f"This is an automated check. Reply with exactly: {ROUTE_REPLY}"
 MCP_TOKEN_ENV = "WIZARD_MCP_TOKEN"
 CONFIG = """model:
   provider: custom
@@ -568,13 +569,17 @@ class Box:
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy(f["host"], dst)
                     placed.append(dst)
-        chats = []
+        chats, present = [], {}
         try:
             self.start_hermes(self.a.image, env=env, mounts=mounts)
+            present = {"mounts_present": all(subprocess.run(["docker", "exec", HERMES, "test", "-e", m["container"]]).returncode == 0
+                                             for m in mounts),
+                       "env_present": all(subprocess.run(["docker", "exec", HERMES, "sh", "-c", f'test -n "${{{k}+x}}"']).returncode == 0
+                                          for k in env)}
             for r in self.routes:
                 try:
                     sid = self.new_thread("HS route " + r["name"], model=r["model"], provider=r["provider"])
-                    run = self.send(sid, f"This is an automated check. Reply with exactly: {ROUTE_REPLY}", timeout=300,
+                    run = self.send(sid, ROUTE_ASK, timeout=300,
                                     model=r["model"], provider=r["provider"])
                     out = str(run.get("output") or "")
                     chats.append({"name": r["name"], "kind": r["kind"], "provider": r["provider"], "model": r["model"],
@@ -587,10 +592,13 @@ class Box:
                 p.unlink(missing_ok=True)
             self.start_hermes(self.a.image)
         ok, missing, failed = judge_routes(self.routes, chats)
+        setup = {"env": sorted(env), "mounts": [m["container"] for m in mounts],
+                 "files": [str(p.relative_to(self.data)) for p in placed],
+                 "files_removed_after": all(not p.exists() for p in placed), **present}
         self.record(CHECKS[7], ok, "; ".join(f"{c['name']} ({c['kind']}): {'replied' if c['ok'] else 'FAILED'}"
                                              for c in chats) +
                     (f"; no {' or '.join(missing)} route given" if missing else ""),
-                    [self.dump("route-chats.json", chats)])
+                    [self.dump("route-chats.json", {"setup": setup, "chats": chats})])
 
     def check_cost(self):
         pin, cand = self.cost_pin, self.cost_turn("candidate")

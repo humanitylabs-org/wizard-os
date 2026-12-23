@@ -63,7 +63,7 @@ A JSON file on Thales (never in this repo, never copied into `evidence/`; only r
 ]}
 ```
 
-`env` and `mounts` are added to the candidate's container for the route check only; `files` are copied into the Hermes data folder and removed again afterwards (a file already there is left alone). The route chats send one synthetic line, no personal data.
+`env` and `mounts` are added to the candidate's container for the route check only; `files` are copied into the Hermes data folder and removed again afterwards (a file already there is left alone). The route chats send one synthetic line, no personal data. A route with `"provider": "custom", "model": "hs-fake"` is answered by `fake_model.py`, which dry-runs this plumbing without any login; `evidence/route-chats.json` records which env names and mounts were present in the container and that the copied files were removed.
 
 The update and rollback swap the container image over the same data directory and keep `config.yaml`, which is what the `hermes-agent` app does on a box. They do not exercise the alongside updater (`HERMES_STABLE.md` step 4).
 

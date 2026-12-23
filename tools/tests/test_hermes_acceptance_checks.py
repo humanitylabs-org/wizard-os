@@ -70,6 +70,7 @@ class FakeModel(unittest.TestCase):
 
     def test_existing_markers_unchanged(self):
         self.assertEqual(fake.decide({"messages": [{"role": "user", "content": "HS-ECHO t1"}]}), ("ECHO t1", None))
+        self.assertEqual(fake.decide({"messages": [{"role": "user", "content": check.ROUTE_ASK}]}), ("HS-ROUTE-OK", None))
         _, calls = fake.decide({"messages": [{"role": "user", "content": "HS-DELEGATE h1"}]})
         self.assertEqual(calls[0]["function"]["name"], "delegate_task")
         child = {"messages": [{"role": "user", "content": "HS-DELEGATE h1"},

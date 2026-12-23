@@ -18,6 +18,7 @@ Replies are chosen by markers in the newest user message:
                         was present and whether the original fact turns were still verbatim
   HS-CRON <n>        -> "CRON-FIRED <n>"
   HS-REMEMBER <n>    -> a `memory` tool call adding "HS-MEMORY <n>" to the agent's memory; then "MEMORY-SAVED <n>"
+  "Reply with exactly: HS-ROUTE-OK" -> "HS-ROUTE-OK" (the real-route check's line, so a fake route can dry-run it)
   HS-MCP <app id>    -> a call of that app's `hs_ping` tool, offered by the Wizard MCP gateway (directly, or through
                         Hermes' `tool_call` bridge when the tools are deferred); then "MCP-SAW PONG <app id>"
 
@@ -162,6 +163,8 @@ def decide(req):
         return "MCP-MISSING " + m.group(1), None
     if m := re.search(r"HS-ECHO ([A-Za-z0-9_-]+)", user):
         return "ECHO " + m.group(1), None
+    if "Reply with exactly: HS-ROUTE-OK" in user:  # the route check's line, for a dry run of its plumbing
+        return "HS-ROUTE-OK", None
     if m := re.search(r"HS-MARKDOWN ([A-Za-z0-9_-]+)", user):
         n = m.group(1)
         return ("## Result " + n + "\n\nThis is **bold " + n + "** and *italic* text.\n\n- first item\n- second item\n\n"
