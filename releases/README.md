@@ -205,6 +205,13 @@ release train's cut rewrites each moved repo to its new name (same commit) befor
 the Hermes recipe (`default_apps.agent`): `releases/hermes-lock.json` pins its name too, so a move there is printed as
 `MOVED`, not failed or rewritten, until the lock moves.
 
+A default that moves to another repo while the old one still exists (a fork that took the app over, so GitHub has no
+redirect) names the old repo in its row: `"replaces": ["<old owner/repo>"]` (wizard-os#1819, Browser from
+`oscarhenrycollins/browser` to `humanitylabs-org/browser`). An App Manager box that installed the default from a repo
+listed there records the new repo and takes the normal release update; without the line it skips the default and logs
+`not moved to the release's source`. Stock Runtipi boxes follow the generated store, which already carries the pin.
+The release train copies the row forward unchanged.
+
 ## Channels: latest and stable
 
 DECISIONS #75 (James, 21 Oct 2026), default amended by #121 (James, 20 Dec 2026). Two
