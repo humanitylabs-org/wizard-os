@@ -438,7 +438,8 @@ def pinned_repos(rel: dict) -> list[tuple[str, str]]:
     return out
 
 
-# The Hermes recipe's repo is pinned again by releases/hermes-lock.json, which only James moves (DECISIONS #74): a move
+# The Hermes recipe's repo is pinned again by releases/hermes-lock.json, moved only on Miguel's or Jan's yes (DECISIONS #74,
+# #123): a move
 # there is reported, not failed, so it can't stop every For testers cut.
 LOCKED_SLOTS = ("default_apps.agent",)
 

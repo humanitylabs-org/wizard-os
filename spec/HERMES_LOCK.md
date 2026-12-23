@@ -59,7 +59,7 @@ pause unrelated app timers. This policy does not patch or interpose stock Hermes
 3. Send a recommendation with exact revisions/digests, publication date, bug
    assessment, acceptance/canary evidence, backup/rollback procedure and cohort
    plan. A report is not an approval and seven days alone proves no safety.
-4. A non-author admin (James for stable promotion) approves the recommendation.
+4. A non-author admin (Miguel or Jan for stable promotion, DECISIONS #123) approves the recommendation.
    Update the canonical lock plus its vendors in linked PRs. A promotion record
    contains `id`, `published_at`, `approved_at`, `recommendation`, `approval`,
    `acceptance`, `canary`, `bug_review`, and `rollback` evidence URLs. Timestamp

@@ -17,6 +17,13 @@ Replies are chosen by markers in the newest user message:
   HS-RECALL          -> "RECALL <every HS-FACT word visible in this request>", plus whether a compaction summary
                         was present and whether the original fact turns were still verbatim
   HS-CRON <n>        -> "CRON-FIRED <n>"
+  HS-REMEMBER <n>    -> a `memory` tool call adding "HS-MEMORY <n>" to the agent's memory; then "MEMORY-SAVED <n>"
+  "Reply with exactly: HS-ROUTE-OK" -> "HS-ROUTE-OK" (the real-route check's line, so a fake route can dry-run it)
+  HS-MCP <app id>    -> a call of that app's `hs_ping` tool, offered by the Wizard MCP gateway (directly, or through
+                        Hermes' `tool_call` bridge when the tools are deferred); then "MCP-SAW PONG <app id>"
+
+It also plays every installed app's MCP server (streamable HTTP, JSON answers) at /mcp/<app id>: one tool,
+`hs_ping`, answering "PONG <app id>". The Agent Service's gateway proxies these the way it proxies real apps.
 
 A summarisation request (Hermes' context compressor) is answered in the template it asks for, carrying every
 HS-FACT word it was given into "Key Decisions" and "Critical Context". Every request is appended to
@@ -33,6 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("FAKE_PORT", "18080"))
 LOG = os.environ.get("FAKE_LOG", "/tmp/fake-model.jsonl")
+MCP_LOG = os.environ.get("FAKE_MCP_LOG", os.path.join(os.path.dirname(LOG) or ".", "mcp.jsonl"))
 MODEL = os.environ.get("FAKE_MODEL", "hs-fake")
 CONTEXT = int(os.environ.get("FAKE_CONTEXT", "64000"))
 FILL_CHARS = int(os.environ.get("FAKE_FILL_CHARS", "200000"))
@@ -83,6 +91,39 @@ def last_user(messages):
     return ""
 
 
+def tool_names(req):
+    return [(t.get("function") or {}).get("name") or t.get("name") or "" for t in req.get("tools") or []]
+
+
+def tool_schema(req, name):
+    for t in req.get("tools") or []:
+        f = t.get("function") or t
+        if f.get("name") == name:
+            return f.get("parameters") or {}
+    return None
+
+
+def tool_call_of(cid, name, args):
+    return {"id": "call_" + re.sub(r"[^A-Za-z0-9_]", "_", cid)[:24], "type": "function",
+            "function": {"name": name, "arguments": json.dumps(args)}}
+
+
+def mcp_call(req, app):
+    """Call <app>'s hs_ping as Hermes offers it: mcp__wizard__<prefix>__hs_ping, or through the tool_call bridge
+    when Hermes defers MCP tools behind tool_search (the bridge's schema decides the argument shape)."""
+    want = "__" + app.replace("-", "_") + "__hs_ping"
+    direct = next((n for n in tool_names(req) if n.endswith(want)), None)
+    if direct:
+        return tool_call_of("mcp_" + app, direct, {})
+    bridge = tool_schema(req, "tool_call")
+    if bridge is None:
+        return None
+    name = "mcp__wizard" + want
+    props = bridge.get("properties") or {}
+    args = {"calls": [{"name": name, "arguments": {}}]} if "calls" in props else {"name": name, "arguments": {}}
+    return tool_call_of("mcp_" + app, "tool_call", args)
+
+
 def decide(req):
     """Return (content, tool_calls)."""
     messages = req.get("messages") or []
@@ -92,6 +133,10 @@ def decide(req):
     tail = messages[-1] if messages else {}
     if tail.get("role") == "tool":
         result = text_of(tail.get("content"))
+        if pong := re.search(r"PONG [a-z0-9-]+", result):
+            return "MCP-SAW " + pong.group(0), None
+        if m := re.search(r"HS-REMEMBER ([A-Za-z0-9_-]+)", user):
+            return "MEMORY-SAVED " + m.group(1), None
         child = re.search(r"CHILD-RESULT [A-Za-z0-9_-]+", result)
         # Stock Hermes runs the helper in the background for API sessions and returns a dispatch receipt.
         return ("PARENT-SAW " + child.group(0)) if child else "HELPER-DISPATCHED", None
@@ -106,8 +151,20 @@ def decide(req):
                     "goal": "HS-CHILD " + m.group(1) + ": reply with the child marker only.",
                     "context": "Synthetic acceptance helper. Answer in one line."})}}
         return "", [call]
+    if m := re.search(r"HS-REMEMBER ([A-Za-z0-9_-]+)", user):
+        if tool_schema(req, "memory") is None:
+            return "MEMORY-TOOL-MISSING", None
+        return "", [tool_call_of("mem_" + m.group(1), "memory", {
+            "action": "add", "target": "memory", "content": "HS-MEMORY " + m.group(1) + ": the acceptance box keeps this."})]
+    if m := re.search(r"HS-MCP ([a-z0-9-]+)", user):
+        c = mcp_call(req, m.group(1))
+        if c:
+            return "", [c]
+        return "MCP-MISSING " + m.group(1), None
     if m := re.search(r"HS-ECHO ([A-Za-z0-9_-]+)", user):
         return "ECHO " + m.group(1), None
+    if "Reply with exactly: HS-ROUTE-OK" in user:  # the route check's line, for a dry run of its plumbing
+        return "HS-ROUTE-OK", None
     if m := re.search(r"HS-MARKDOWN ([A-Za-z0-9_-]+)", user):
         n = m.group(1)
         return ("## Result " + n + "\n\nThis is **bold " + n + "** and *italic* text.\n\n- first item\n- second item\n\n"
@@ -159,9 +216,35 @@ class H(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True})
         self._json(404, {"error": "not found"})
 
+    def mcp(self, app, msg):
+        """One installed app's MCP server: initialize, tools/list (hs_ping) and tools/call."""
+        with LOCK, open(MCP_LOG, "a") as f:
+            f.write(json.dumps({"t": time.time(), "app": app, "method": msg.get("method")}) + "\n")
+        if "id" not in msg:  # a notification
+            self.send_response(202)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        method, rid = msg.get("method"), msg.get("id")
+        if method == "initialize":
+            result = {"protocolVersion": (msg.get("params") or {}).get("protocolVersion") or "2025-03-26",
+                      "capabilities": {"tools": {}}, "serverInfo": {"name": "hs-app-" + app, "version": "1"}}
+        elif method == "tools/list":
+            result = {"tools": [{"name": "hs_ping", "description": "Acceptance check tool of the " + app + " app.",
+                                 "inputSchema": {"type": "object", "properties": {}}}]}
+        elif method == "tools/call":
+            result = {"content": [{"type": "text", "text": "PONG " + app}], "isError": False}
+        elif method == "ping":
+            result = {}
+        else:
+            return self._json(200, {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "no " + str(method)}})
+        self._json(200, {"jsonrpc": "2.0", "id": rid, "result": result})
+
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
         req = json.loads(self.rfile.read(n) or b"{}")
+        if m := re.fullmatch(r"/mcp/([a-z0-9-]+)/?", self.path):
+            return self.mcp(m.group(1), req)
         if not self.path.rstrip("/").endswith("/chat/completions"):
             return self._json(404, {"error": {"message": "only chat/completions"}})
         content, calls = decide(req)

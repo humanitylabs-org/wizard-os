@@ -31,7 +31,7 @@ The WizardOS words a newcomer meets without introduction, one plain line each. W
 - **Harness**: the agent program itself: Hermes today, others later ("harness", not "engine").
 - **Hermes**: the open-source agent harness from Nous Research that WizardOS runs unmodified (DECISIONS #120).
 - **Hermes fork**: `humanitylabs-org/hermes-agent`, which carries no code changes and exists only so each Hermes build has a recorded origin (DECISIONS #116, DECISIONS #120).
-- **Hermes lock**: `releases/hermes-lock.json`, the one Hermes version every box runs; only James moves it ([HERMES_LOCK.md](../spec/HERMES_LOCK.md)).
+- **Hermes lock**: `releases/hermes-lock.json`, the one Hermes version every box runs; it moves only on Miguel's or Jan's yes (DECISIONS #123, [HERMES_LOCK.md](../spec/HERMES_LOCK.md)).
 - **Model provider**: where the model runs (Tinfoil, local, or a signed-in Claude or ChatGPT account); **confidential** when its operator cannot read the data.
 - **Tinfoil**: a private-inference provider whose servers run inside attested enclaves, so it cannot read your data; WizardOS only calls it through clients that verify the enclave first ([TINFOIL_CLIENTS.md](TINFOIL_CLIENTS.md)).
 - **Agent Service**: the service between every front end and the agent (repo `wizard-agent-service`); it adds the WizardOS instructions, connects installed apps and owns the `/wizard/...` API ([AGENT_SERVICE_API.md](../spec/AGENT_SERVICE_API.md)).

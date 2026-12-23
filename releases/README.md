@@ -119,7 +119,7 @@ DECISIONS #116, #120) builds one plain upstream release, with no Wizard edits, i
 its provenance are ours. A snapshot that runs it is a
 **candidate** first: it sits in `releases/candidates/<base>-hermes-fork.<n>.json`, carries
 `"channel": "candidate"` and a pre-release version, and neither `releases/latest` nor `releases/stable` may name
-it. Nothing installs a candidate; it is what Telos, then Miguel and the testers, try before James's yes. The
+it. Nothing installs a candidate; it is what Telos, then Miguel and the testers, try before Miguel's or Jan's yes (DECISIONS #123). The
 shared frozen lock (`releases/hermes-lock.json`) is not checked for candidates and still refuses a fork pin in
 any normal release, so moving installs to the fork stays one reviewed lock change.
 

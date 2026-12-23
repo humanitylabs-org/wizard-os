@@ -29,9 +29,10 @@ Generated from the rows below by `tools/decisions_in_force.py` (CI fails when it
 
 ### Releases and updates
 
+- [DECISIONS #123](#23-dec-2026--james-miguel-or-jan-decide-hermes-version-bumps-docshermes_stablemd-wizard-os1817): Miguel or Jan, either one, give the go and the final yes on every Hermes version bump; James is no longer asked at any step.
 - [DECISIONS #121](#20-dec-2026--miguel-and-james-calm-wizardos-updates-for-testers-by-default-releasesreadmemd-wizard-os1672): WizardOS updates are calm, and every box follows For testers unless its owner chose For everyone
 - [DECISIONS #120](#30-nov-2026--james-the-hermes-fork-is-plain-upstream-in-humanitylabs-org-built-by-the-builder-wizard-os726): The WizardOS Hermes fork is `humanitylabs-org/hermes-agent`, and it carries no changes to Hermes.
-- [DECISIONS #116](#15-nov-2026--james-wizardos-keeps-its-own-hermes-fork-docshermes_stablemd-wizard-os690): WizardOS maintains its own Hermes fork, and Hermes never updates automatically. *Amended by DECISIONS #120.*
+- [DECISIONS #116](#15-nov-2026--james-wizardos-keeps-its-own-hermes-fork-docshermes_stablemd-wizard-os690): WizardOS maintains its own Hermes fork, and Hermes never updates automatically. *Amended by DECISIONS #120, #123.*
 - [DECISIONS #110](#7-and-9-nov-2026--james-and-miguel-the-tame-the-chaos-pipeline-calls-goal-418): Channels and releases. For testers (every merge, switched off) and For everyone (promoted about every 3 days) replace Latest and Stable; updates are automatic. *Amended by DECISIONS #119, #121.*
 - [DECISIONS #104](#27-oct-2026--release-source-returns-to-main-james): The next Latest is cut from main again; Stable follows.
 - [DECISIONS #97](#24-oct-2026--james-developer-mode-not-personal-builds-releasesreadmemd): Personal builds are a developer mode, not a Wizard feature or a third channel.
@@ -136,6 +137,12 @@ Also the unnumbered section [7 Nov 2026 — PROPOSED (Miguel + James, awaiting a
 Done and past: the one-off [25 Oct 2026 — James: Tuesday small-group backup/restore rele…](#25-oct-2026--james-tuesday-small-group-backuprestore-release-explicit-soak-override).
 <!-- in-force:end -->
 
+## 23 Dec 2026 — James: Miguel or Jan decide Hermes version bumps ([docs/HERMES_STABLE.md](HERMES_STABLE.md), [wizard-os#1817](https://github.com/humanitylabs-org/wizard-os/issues/1817))
+
+| # | Decision | Status |
+|---|---|---|
+| 123 | **Miguel or Jan, either one, give the go and the final yes on every Hermes version bump; James is no longer asked at any step.** Amends DECISIONS #116: its "James says go" step becomes Miguel's or Jan's go after our test, and its "official WizardOS update on James's yes" becomes their yes before For everyone. A candidate reaches them as one wizard-os item, "Hermes <tag> is ready to test", filed by the Sunday check (`07dec4c126fb`) once the candidate passes our test, labelled `builder:blocked` and assigned to both; only a go from Miguel or Jan on that item counts. After the go the builder bumps the pin onto For testers; after a few days with no problems their yes sends it to For everyone. The builder owns the fork build (`humanitylabs-org/hermes-agent`, DECISIONS #120), the acceptance run, the candidate record and the pin bump. Oscar's 22 Dec checks join the existing fresh-VM acceptance rather than a second process: a real chat on each Claude and each ChatGPT route, every installed app's MCP tools load, sessions and memory survive the update and the rollback, and cost per turn against the current pin; each candidate's record opens with a pros and cons note for WizardOS. The 7-day public wait stands until Miguel or Jan decide on a fast route. | James, 23 Dec 2026 (in chat; filed by Archimedes on wizard-os#1817) |
+
 ## 21 Dec 2026 — James (decided 21 Oct): our own code is MIT ([wizard-os#1791](https://github.com/humanitylabs-org/wizard-os/issues/1791))
 
 | # | Decision | Status |
@@ -176,7 +183,7 @@ Done and past: the one-off [25 Oct 2026 — James: Tuesday small-group backup/re
 
 | # | Decision | Status |
 |---|---|---|
-| 116 | **WizardOS maintains its own Hermes fork, and Hermes never updates automatically.** **Replaces DECISIONS #74's "never a fork"** (the pin, test record and rollback rules of DECISIONS #74 stay). The fork (`defleur-agents/hermes-agent`) is the Wizard Hermes track: its `main` is one tested upstream release plus Wizard's local edits as commits, re-verified on each candidate. Path: weekly gate (`07dec4c126fb`) → our test (fresh-VM acceptance plus an isolated `state.db` rehearsal of the session API) → James says go → Telos first, then Miguel and the other testers → a few days of soak → official WizardOS update on James's yes. | James, 15 Nov 2026 (filed by Archimedes) **Amended by DECISIONS #120** |
+| 116 | **WizardOS maintains its own Hermes fork, and Hermes never updates automatically.** **Replaces DECISIONS #74's "never a fork"** (the pin, test record and rollback rules of DECISIONS #74 stay). The fork (`defleur-agents/hermes-agent`) is the Wizard Hermes track: its `main` is one tested upstream release plus Wizard's local edits as commits, re-verified on each candidate. Path: weekly gate (`07dec4c126fb`) → our test (fresh-VM acceptance plus an isolated `state.db` rehearsal of the session API) → James says go → Telos first, then Miguel and the other testers → a few days of soak → official WizardOS update on James's yes. | James, 15 Nov 2026 (filed by Archimedes) **Amended by DECISIONS #120, #123** |
 
 ## 18 Nov 2026 — James: new installs start private ([spec/AGENTS.md](../spec/AGENTS.md) section 10, [wizard-os#676](https://github.com/humanitylabs-org/wizard-os/issues/676))
 

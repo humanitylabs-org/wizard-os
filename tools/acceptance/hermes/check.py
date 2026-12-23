@@ -6,10 +6,16 @@ unmodified, gateway mode), the pinned Wizard Agent Service in front of it, and a
 (fake_model.py) so no account or paid inference is involved. Every request goes through the Agent Service's
 public routes, the same ones the Wizard shell uses.
 
-The box starts on --from-image (today's pin), gets a seed thread, is updated to --image, runs the checks, and is
-rolled back to --from-image at the end. Results go to <out>/results.json; evidence files sit next to it.
+The box starts on --from-image (today's pin), gets a seed thread and a memory, is updated to --image, runs the
+checks, and is rolled back to --from-image at the end. Results go to <out>/results.json; evidence files sit next to it.
+
+Installed apps (--apps, the release snapshot's default apps) are played by fake_model.py's MCP servers and reach
+Hermes the way they do on a box: through the Agent Service's one `wizard` MCP gateway. Real chats on the owner's
+Claude and ChatGPT routes need their logins, given in --routes (a JSON file kept outside the repo, never in
+evidence); without it that check is recorded as not run, and the candidate does not pass.
 
     check.py --image <ref> --from-image <ref> --was-image <ref> --ux-image <ref> --fake-image <ref> --out <dir>
+             [--apps id,id,...] [--routes <routes.json>]
 """
 import argparse
 import json
@@ -31,6 +37,11 @@ HERMES, WAS, FAKE = "hs-hermes", "hs-was", "hs-fake"
 WAS_URL = "http://127.0.0.1:8787"
 HERMES_URL = "http://127.0.0.1:8642"
 SETTLE_TURNS = 3  # ordinary turns the compaction check allows before the compacted history must reach the model
+COST_MAX_RATIO = 1.25  # a candidate may cost at most 25% more prompt tokens per turn than today's pin
+ROUTE_KINDS = ("claude", "chatgpt")  # every candidate has a real chat on each of these (wizard-os#1817)
+ROUTE_REPLY = "HS-ROUTE-OK"
+ROUTE_ASK = f"This is an automated check. Reply with exactly: {ROUTE_REPLY}"
+MCP_TOKEN_ENV = "WIZARD_MCP_TOKEN"
 CONFIG = """model:
   provider: custom
   base_url: http://hs-fake:18080/v1
@@ -39,7 +50,67 @@ CONFIG = """model:
   context_length: 64000
 compression:
   enabled: true
+mcp_servers:
+  wizard:
+    url: http://hs-was:8787/wizard/mcp
+    headers:
+      Authorization: Bearer ${WIZARD_MCP_TOKEN}
 """
+CHECKS = ["A thread sends and receives",
+          "A helper's result comes back to the thread that started it",
+          "Markdown replies render",
+          "A long conversation keeps its reasoning after compaction",
+          "The database is intact before and after a restart",
+          "A scheduled job fires",
+          "Every installed app's MCP tools load",
+          "A real chat works on each Claude and each ChatGPT route",
+          "Cost per turn stays close to today's pin",
+          "An update followed by a rollback both work, with history intact",
+          "Sessions and memory survive the update and the rollback"]
+
+
+def tool_prefix(app_id):
+    """The gateway's tool prefix for an app (wizard-agent-service agent-bridge.mjs toolPrefix)."""
+    return app_id.replace("-", "_")
+
+
+def apps_json(apps):
+    """apps.json as the App Manager writes it, for apps whose MCP server is fake_model.py at /mcp/<id>."""
+    return {"apps": [{"id": a, "name": a, "status": "running", "provides": ["hs-" + a],
+                      "mcp": {"url": f"http://hs-fake:18080/mcp/{a}", "transport": "streamable-http"}} for a in apps]}
+
+
+def load_routes(path):
+    """The owner's real AI routes for the route check. Each route: {"name", "kind": claude|chatgpt, "provider",
+    "model", "env": {..}, "mounts": [{"host", "container"}], "files": [{"host", "data"}]} where `files` are
+    copied into the Hermes data folder (e.g. a login Hermes reads there) and removed again afterwards."""
+    if not path:
+        return []
+    routes = json.loads(Path(path).read_text()).get("routes") or []
+    for r in routes:
+        missing = [k for k in ("name", "kind", "provider", "model") if not r.get(k)]
+        if missing or r["kind"] not in ROUTE_KINDS:
+            raise ValueError(f"route {r.get('name')!r}: needs name, provider, model and kind in {ROUTE_KINDS}")
+        for f in r.get("files") or []:
+            if Path(f["data"]).is_absolute() or ".." in Path(f["data"]).parts:
+                raise ValueError(f"route {r['name']!r}: file target {f['data']!r} must stay inside the data folder")
+    return routes
+
+
+def judge_routes(routes, chats):
+    """Pass only when every route given chatted for real and each kind (Claude, ChatGPT) has at least one route."""
+    kinds = {r["kind"] for r in routes}
+    missing = [k for k in ROUTE_KINDS if k not in kinds]
+    failed = [c["name"] for c in chats if not c["ok"]]
+    return (not missing and not failed and len(chats) == len(routes)), missing, failed
+
+
+def judge_cost(pin_tokens, cand_tokens):
+    """(ok, ratio): the candidate's prompt tokens for the same turn, against today's pin."""
+    if not pin_tokens or not cand_tokens:
+        return False, None
+    ratio = cand_tokens / pin_tokens
+    return ratio <= COST_MAX_RATIO, ratio
 
 
 class Box:
@@ -48,10 +119,13 @@ class Box:
         self.out = Path(a.out)
         self.ev = self.out / "evidence"
         self.ev.mkdir(parents=True, exist_ok=True)
-        self.root = Path("/var/lib/hermes-stable")
+        self.root = Path(os.environ.get("HS_ROOT") or "/var/lib/hermes-stable")
         self.data = self.root / "data"
         self.fake_dir = self.root / "fake"
         self.key = secrets.token_hex(24)
+        self.mcp_token = secrets.token_hex(24)
+        self.apps = [x for x in (a.apps or "").split(",") if x]
+        self.routes = load_routes(a.routes)
         self.results = []
         self.observations = []
         self.log = open(self.ev / "harness.log", "a")
@@ -101,10 +175,11 @@ class Box:
             time.sleep(every)
         raise RuntimeError(f"timed out waiting for {what}: {last}")
 
-    def record(self, check, ok, detail, evidence=()):
-        self.results.append({"check": check, "pass": bool(ok), "detail": detail,
+    def record(self, check, ok, detail, evidence=(), status=None):
+        status = status or ("pass" if ok else "fail")
+        self.results.append({"check": check, "pass": status == "pass", "status": status, "detail": detail,
                              "evidence": [str(Path(e).relative_to(self.out)) for e in evidence]})
-        self.say("PASS" if ok else "FAIL", check, "-", detail)
+        self.say(status.upper(), check, "-", detail)
         (self.out / "results.json").write_text(json.dumps(self.meta | {"checks": self.results, "observations": self.observations}, indent=2))
 
     def dump(self, name, obj):
@@ -123,18 +198,26 @@ class Box:
         (self.root / "was").mkdir()
         shutil.copy(Path(__file__).with_name("fake_model.py"), self.fake_dir / "fake_model.py")
         (self.data / "config.yaml").write_text(CONFIG)
+        # The gateway's token, where a box keeps it for Hermes (spec/AGENT_BRIDGE.md).
+        (self.data / ".env").write_text(f"{MCP_TOKEN_ENV}={self.mcp_token}\n")
+        (self.root / "was" / "apps.json").write_text(json.dumps(apps_json(self.apps), indent=2))
         for p in (self.data, self.root / "was"):
-            self.sh("chown", "-R", "1000:1000", str(p))
+            self.sh("chown", "-R", "1000:1000", str(p), check=os.geteuid() == 0)
         self.sh("docker", "network", "create", NET)
         self.sh("docker", "run", "-d", "--name", FAKE, "--network", NET, "-v", f"{self.fake_dir}:/fake",
-                "-e", "FAKE_LOG=/fake/requests.jsonl", self.a.fake_image, "python", "/fake/fake_model.py")
+                "-e", "FAKE_LOG=/fake/requests.jsonl", "-e", "FAKE_MCP_LOG=/fake/mcp.jsonl",
+                self.a.fake_image, "python", "/fake/fake_model.py")
 
-    def start_hermes(self, image):
+    def start_hermes(self, image, env=None, mounts=()):
+        """(Re)create Hermes on `image` over the same data folder. `env` and `mounts` are a route's extras; their
+        values are never logged."""
         self.sh("docker", "rm", "-f", HERMES, check=False)
+        extra = [x for k, v in (env or {}).items() for x in ("-e", f"{k}={v}")]
+        extra += [x for m in mounts for x in ("-v", f"{m['host']}:{m['container']}" + (":ro" if m.get("ro") else ""))]
         self.sh("docker", "run", "-d", "--name", HERMES, "--network", NET, "-p", "127.0.0.1:8642:8642",
                 "-v", f"{self.data}:/opt/data", "-e", "HERMES_UID=1000", "-e", "HERMES_GID=1000",
                 "-e", "API_SERVER_KEY=" + self.key, "-e", "API_SERVER_HOST=0.0.0.0", "-e", "API_SERVER_PORT=8642",
-                image, "gateway", "run")
+                *extra, image, "gateway", "run")
         self.wait("Hermes health", lambda: self.http("GET", "/health", base=HERMES_URL)[0] == 200, timeout=240)
         self.wait("Agent Service sees Hermes", lambda: (self.http("GET", "/wizard/health")[1] or {}).get("upstream_reachable")
                   if self.was_running() else True, timeout=120)
@@ -147,7 +230,8 @@ class Box:
         self.sh("docker", "rm", "-f", WAS, check=False)
         self.sh("docker", "run", "-d", "--name", WAS, "--network", NET, "-p", "127.0.0.1:8787:8787",
                 "-v", f"{self.root / 'was'}:/state", "-e", "WIZARD_HERMES_API_KEY=" + self.key,
-                "-e", "HERMES_ORIGIN=http://hs-hermes:8642", "-e", "WIZARD_AUTH_MODE=none", self.a.was_image)
+                "-e", "HERMES_ORIGIN=http://hs-hermes:8642", "-e", "WIZARD_AUTH_MODE=none",
+                "-e", "WIZARD_APPS_JSON_PATH=/state/apps.json", "-e", f"{MCP_TOKEN_ENV}={self.mcp_token}", self.a.was_image)
         self.wait("Agent Service health", lambda: (self.http("GET", "/wizard/health")[1] or {}).get("upstream_reachable"))
 
     def hermes_version(self):
@@ -157,20 +241,20 @@ class Box:
         return self.sh("docker", "exec", "-u", "hermes", "-e", "HERMES_HOME=/opt/data", HERMES, "hermes", *args)
 
     # ---------- Wizard thread helpers (Agent Service routes, as the shell uses them) ----------
-    def new_thread(self, title):
+    def new_thread(self, title, model="hs-fake", provider="custom"):
         """Create a thread exactly as the shell's outbox does (wizard_<ms>_<12 hex> id, source wizard-mobile), so
         the Agent Service treats it as a Wizard thread (follow-through, titles) rather than a bare API session."""
         sid = f"wizard_{int(time.time() * 1000)}_{uuid.uuid4().hex[:12]}"
         st, j = self.http("POST", "/wizard/hermes/api/sessions",
-                          {"source": "wizard-mobile", "id": sid, "model": "hs-fake", "provider": "custom"})
+                          {"source": "wizard-mobile", "id": sid, "model": model, "provider": provider})
         if st not in (200, 201):
             raise RuntimeError(f"session create {st}: {j}")
         self.say("thread", title, sid)
         return sid
 
-    def send(self, sid, text, timeout=240):
+    def send(self, sid, text, timeout=240, model="hs-fake", provider="custom"):
         st, j = self.http("POST", "/wizard/hermes/v1/runs",
-                          {"session_id": sid, "input": text, "model": "hs-fake", "provider": "custom",
+                          {"session_id": sid, "input": text, "model": model, "provider": provider,
                            "require_model_lock": True}, headers={"Idempotency-Key": str(uuid.uuid4())})
         if st not in (200, 202):
             raise RuntimeError(f"run create {st}: {j}")
@@ -193,6 +277,45 @@ class Box:
     def fake_requests(self):
         p = self.fake_dir / "requests.jsonl"
         return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def turn_request(self, reply, since=0):
+        """The agent's own model call that produced `reply`. Hermes also asks the model for a thread title with
+        the same user text (no tools, a short prompt); the turn is the largest request with that reply."""
+        reqs = [r for r in self.fake_requests()[since:] if r["reply"] == reply]
+        return max(reqs, key=lambda r: r.get("prompt_tokens") or 0) if reqs else None
+
+    def session_ids(self):
+        st, j = self.http("GET", "/wizard/hermes/api/sessions?limit=500")
+        rows = (j.get("data") or j.get("sessions") or []) if isinstance(j, dict) else (j if isinstance(j, list) else [])
+        return sorted({r.get("id") for r in rows if isinstance(r, dict) and r.get("id")}) if st == 200 else None
+
+    def memory_text(self):
+        d = self.data / "memories"
+        return "\n".join(p.read_text(errors="replace") for p in sorted(d.glob("*.md"))) if d.exists() else ""
+
+    def probe(self, phase):
+        """What survives a move between images: the thread list, and the memory reaching a brand-new thread."""
+        sid = self.new_thread("HS probe " + phase)
+        since = len(self.fake_requests())
+        run = self.send(sid, f"HS-ECHO probe-{phase}")
+        req = self.turn_request(f"ECHO probe-{phase}", since)
+        sent = json.dumps(req["request"]["messages"]) if req else ""
+        return {"phase": phase, "sessions": self.session_ids(), "memory_on_disk": "HS-MEMORY seed1" in self.memory_text(),
+                "memory_in_new_thread": "HS-MEMORY seed1" in sent, "turn": run.get("output")}
+
+    def cost_turn(self, phase):
+        """The same fresh-thread turn on each image; what Hermes sent the model for it (prompt, tools)."""
+        sid = self.new_thread("HS cost " + phase)
+        since = len(self.fake_requests())
+        run = self.send(sid, "HS-ECHO cost-turn")
+        req = self.turn_request("ECHO cost-turn", since)
+        if not req:
+            return {"phase": phase, "ok": False, "turn": run.get("output")}
+        msgs = req["request"].get("messages") or []
+        return {"phase": phase, "ok": run.get("output") == "ECHO cost-turn", "prompt_tokens": req.get("prompt_tokens"),
+                "system_chars": sum(len(json.dumps(m.get("content"))) for m in msgs if m.get("role") == "system"),
+                "tools": len(req["request"].get("tools") or []),
+                "tool_schema_chars": len(json.dumps(req["request"].get("tools") or []))}
 
     # ---------- database ----------
     def db_snapshot(self, name):
@@ -404,6 +527,108 @@ class Box:
                     f"{(fired[0]['t'] - t0):.0f}s after creation" if fired else
                     f"job {job.group(1) if job else 'not created'}; no model call within 240s", ev)
 
+    def check_mcp(self):
+        """Every installed app's tools reach the model through the gateway, and a call of each comes back."""
+        if not self.apps:
+            return self.record(CHECKS[6], False, "no installed apps given (--apps)")
+        listed = self.sh("docker", "exec", "-u", "hermes", "-e", "HERMES_HOME=/opt/data", HERMES, "hermes", "mcp",
+                         "test", "wizard", check=False, timeout=120)
+        rows, seen_tools = [], set()
+        for app in self.apps:
+            sid = self.new_thread("HS mcp " + app)
+            since = len(self.fake_requests())
+            run = self.send(sid, "HS-MCP " + app)
+            asks = [r for r in self.fake_requests()[since:] if r["request"]["messages"] and
+                    "HS-MCP " + app in json.dumps(r["request"]["messages"][-1:])]
+            req = max(asks, key=lambda r: len(r["request"].get("tools") or []), default=None)
+            offered = [(t.get("function") or {}).get("name") for t in (req or {}).get("request", {}).get("tools") or []]
+            seen_tools.update(offered)
+            rows.append({"app": app, "reply": run.get("output"), "ok": run.get("output") == "MCP-SAW PONG " + app,
+                         "how": "direct" if any(str(n).endswith(f"__{tool_prefix(app)}__hs_ping") for n in offered)
+                         else "tool_call bridge" if "tool_call" in offered else "not offered"})
+        bad = [r["app"] for r in rows if not r["ok"]]
+        hows = sorted({r["how"] for r in rows})
+        ev = [self.dump("mcp-calls.json", rows), self.dump("mcp-test-wizard.txt", listed),
+              self.dump("mcp-offered-tools.json", sorted(n for n in seen_tools if n))]
+        self.record(CHECKS[6], not bad,
+                    f"{len(rows) - len(bad)} of {len(rows)} installed apps answered a tool call through the `wizard` "
+                    f"gateway ({', '.join(hows)}); " + (f"failed: {', '.join(bad)}" if bad else "every app's tool came back"), ev)
+
+    def check_routes(self):
+        """A real chat on each of the owner's Claude and ChatGPT routes, on the candidate."""
+        if not self.routes:
+            return self.record(CHECKS[7], False, "not run: no route logins given (ROUTES / --routes); a candidate "
+                               "needs a real chat on each Claude and each ChatGPT route to pass", status="not-run")
+        env = {k: v for r in self.routes for k, v in (r.get("env") or {}).items()}
+        mounts = [m for r in self.routes for m in r.get("mounts") or []]
+        placed = []
+        for r in self.routes:
+            for f in r.get("files") or []:
+                dst = self.data / f["data"]
+                if not dst.exists():
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(f["host"], dst)
+                    placed.append(dst)
+        chats, present = [], {}
+        try:
+            self.start_hermes(self.a.image, env=env, mounts=mounts)
+            present = {"mounts_present": all(subprocess.run(["docker", "exec", HERMES, "test", "-e", m["container"]]).returncode == 0
+                                             for m in mounts),
+                       "env_present": all(subprocess.run(["docker", "exec", HERMES, "sh", "-c", f'test -n "${{{k}+x}}"']).returncode == 0
+                                          for k in env)}
+            for r in self.routes:
+                try:
+                    sid = self.new_thread("HS route " + r["name"], model=r["model"], provider=r["provider"])
+                    run = self.send(sid, ROUTE_ASK, timeout=300,
+                                    model=r["model"], provider=r["provider"])
+                    out = str(run.get("output") or "")
+                    chats.append({"name": r["name"], "kind": r["kind"], "provider": r["provider"], "model": r["model"],
+                                  "status": run.get("status"), "ok": run.get("status") == "completed" and ROUTE_REPLY in out,
+                                  "reply": out[:200], "usage": run.get("usage")})
+                except Exception as e:
+                    chats.append({"name": r["name"], "kind": r["kind"], "ok": False, "error": str(e)[:300]})
+        finally:
+            for p in placed:
+                p.unlink(missing_ok=True)
+            self.start_hermes(self.a.image)
+        ok, missing, failed = judge_routes(self.routes, chats)
+        setup = {"env": sorted(env), "mounts": [m["container"] for m in mounts],
+                 "files": [str(p.relative_to(self.data)) for p in placed],
+                 "files_removed_after": all(not p.exists() for p in placed), **present}
+        self.record(CHECKS[7], ok, "; ".join(f"{c['name']} ({c['kind']}): {'replied' if c['ok'] else 'FAILED'}"
+                                             for c in chats) +
+                    (f"; no {' or '.join(missing)} route given" if missing else ""),
+                    [self.dump("route-chats.json", {"setup": setup, "chats": chats})])
+
+    def check_cost(self):
+        pin, cand = self.cost_pin, self.cost_turn("candidate")
+        ok, ratio = judge_cost(pin.get("prompt_tokens"), cand.get("prompt_tokens"))
+        ok = ok and pin.get("ok") and cand.get("ok")
+        self.record(CHECKS[8], ok,
+                    (f"the same fresh-thread turn costs {pin.get('prompt_tokens')} prompt tokens on today's pin and "
+                     f"{cand.get('prompt_tokens')} on the candidate ({(ratio - 1) * 100:+.0f}%, limit "
+                     f"+{(COST_MAX_RATIO - 1) * 100:.0f}%); system prompt {pin.get('system_chars')}→"
+                     f"{cand.get('system_chars')} chars, {pin.get('tools')}→{cand.get('tools')} tools "
+                     f"({pin.get('tool_schema_chars')}→{cand.get('tool_schema_chars')} chars of schemas)")
+                    if ratio else f"no comparable turn (pin {pin}, candidate {cand})",
+                    [self.dump("cost-per-turn.json", {"pin": pin, "candidate": cand, "ratio": ratio,
+                                                      "limit": COST_MAX_RATIO})])
+
+    def check_sessions_memory(self):
+        """The thread list and the saved memory, before the update, on the candidate and after the rollback."""
+        before, up, back = self.probe_before, self.probe_update, self.probe_rollback
+        kept_up = before["sessions"] is not None and up["sessions"] is not None and set(before["sessions"]) <= set(up["sessions"])
+        kept_back = up["sessions"] is not None and back["sessions"] is not None and set(up["sessions"]) <= set(back["sessions"])
+        mem = all(p["memory_on_disk"] and p["memory_in_new_thread"] for p in (before, up, back))
+        ok = self.memory_saved and kept_up and kept_back and mem
+        n = lambda p: len(p["sessions"]) if p["sessions"] is not None else "unreadable"
+        self.record(CHECKS[10], ok,
+                    f"memory written on today's pin through Hermes' memory tool: {self.memory_saved}; threads listed "
+                    f"before the update {n(before)}, on the candidate {n(up)} (all kept: {kept_up}), after the rollback "
+                    f"{n(back)} (all kept: {kept_back}); the memory is on disk and reaches a new thread: before "
+                    f"{before['memory_in_new_thread']}, candidate {up['memory_in_new_thread']}, rollback "
+                    f"{back['memory_in_new_thread']}", [self.dump("sessions-memory.json", [before, up, back])])
+
     def check_update_rollback(self):
         a = self.a
         # Update leg was done at the start (from → candidate); its evidence is in self.update.
@@ -416,6 +641,7 @@ class Box:
         seed_after = self.messages(self.seed)
         thread_after = self.messages(self.thread)
         run = self.send(self.thread, "HS-ECHO rb1")
+        self.probe_rollback = self.probe("rollback")
         rb_ok = after["integrity"] == "ok" and [m["content"] for m in seed_after] == [m["content"] for m in seed_before] \
             and [m["content"] for m in thread_after] == [m["content"] for m in thread_before] and run.get("output") == "ECHO rb1"
         up = self.update
@@ -441,8 +667,14 @@ class Box:
         self.say("starting on the pinned release", a.from_image)
         from_version = self.start_hermes(a.from_image)
         self.start_was()
+        # Hermes connects its MCP servers at start; restart it now that the gateway it points at is up.
+        self.start_hermes(a.from_image)
         self.seed = self.new_thread("HS seed")
         seed_run = self.send(self.seed, "HS-ECHO seed1")
+        mem_run = self.send(self.seed, "HS-REMEMBER seed1")
+        self.memory_saved = mem_run.get("output") == "MEMORY-SAVED seed1" and "HS-MEMORY seed1" in self.memory_text()
+        self.probe_before = self.probe("before")
+        self.cost_pin = self.cost_turn("pin")
         seed_msgs = self.messages(self.seed)
         pre = self.db_snapshot("state-before-update.db")
         # Update: back up config + state (online backup above), swap the image, keep the data.
@@ -452,19 +684,18 @@ class Box:
         post = self.db_snapshot("state-after-update.db")
         seed_after = self.messages(self.seed)
         intact = [m["content"] for m in seed_after] == [m["content"] for m in seed_msgs]
+        self.probe_update = self.probe("candidate")
         self.update = {"from_version": from_version, "to_version": to_version, "seed_run": seed_run.get("output"),
+                       "memory_run": mem_run.get("output"),
                        "db_before": pre, "db_after": post, "seed_intact": intact,
                        "ok": seed_run.get("output") == "ECHO seed1" and intact and post["integrity"] == "ok"}
         self.meta |= {"from_version": from_version, "version": to_version,
                       "image_labels": json.loads(self.sh("docker", "image", "inspect", a.image, "--format",
                                                          "{{json .Config.Labels}}") or "{}")}
-        steps = [(self.check_thread, "A thread sends and receives"),
-                 (self.check_helper, "A helper's result comes back to the thread that started it"),
-                 (self.check_markdown, "Markdown replies render"),
-                 (self.check_compaction, "A long conversation keeps its reasoning after compaction"),
-                 (self.check_restart, "The database is intact before and after a restart"),
-                 (self.check_cron, "A scheduled job fires"),
-                 (self.check_update_rollback, "An update followed by a rollback both work, with history intact")]
+        self.meta["expected_checks"] = CHECKS
+        steps = zip((self.check_thread, self.check_helper, self.check_markdown, self.check_compaction,
+                     self.check_restart, self.check_cron, self.check_mcp, self.check_routes, self.check_cost,
+                     self.check_update_rollback, self.check_sessions_memory), CHECKS)
         for step, name in steps:
             try:
                 step()
@@ -477,13 +708,15 @@ class Box:
                       subprocess.run(["docker", "logs", c], capture_output=True, text=True).stderr[-200000:])
         self.meta["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         (self.out / "results.json").write_text(json.dumps(self.meta | {"checks": self.results, "observations": self.observations}, indent=2))
-        return all(r["pass"] for r in self.results) and len(self.results) == 7
+        return all(r["pass"] for r in self.results) and [r["check"] for r in self.results] == CHECKS
 
 
 def main():
     ap = argparse.ArgumentParser()
     for k in ("image", "from-image", "was-image", "ux-image", "fake-image", "out"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--apps", default="", help="installed app ids, comma separated (the release's default apps)")
+    ap.add_argument("--routes", default="", help="JSON file with the owner's Claude and ChatGPT routes")
     box = Box(ap.parse_args())
     ok = box.run()
     print("ALL PASS" if ok else "SOME CHECKS FAILED")
