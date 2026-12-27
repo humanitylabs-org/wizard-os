@@ -78,6 +78,7 @@ GET,POST        /wizard/v1/schedules                              proposed     -
 PATCH,DELETE    /wizard/v1/schedules/{id}                         proposed     -   -
 POST            /wizard/v1/schedules/{id}/run                     proposed     -   -
 POST            /wizard/v1/schedules/import-hermes                proposed     -   -
+POST            /wizard/v1/app-checks                             proposed     -   -
 GET             /wizard/voice/status                              stable       ux  -
 POST            /wizard/voice/transcribe                          stable       ux  -
 POST            /wizard/voice/recovery-receipt                    stable       -   -
@@ -486,6 +487,18 @@ run queue under the resolved Hermes home. Store and queue must be backed up
 together. Loop-off does not disable CRUD/import or explicit run-now. Installer
 cut-over, MCP tools, schedule templates and a schedules UI are separate slices.
 No live deployment is implied by this contract.
+
+### `POST /wizard/v1/app-checks`
+
+Scheduled app checks (wizard-agent-service#1035, switch `wizard/scheduled-app-checks`; full contract:
+wizard-agent-service `docs/app-checks.md`): one read-only action of one app, approved by the owner, run on the scheduler
+with the app grant the gateway already holds. Body `{ "op": "list" | "actions" | "preview" | "approve" | "pause" | "resume"
+| "run" | "remove", ... }`. Off: `404 not_found`.
+
+The owner principal is not enough: on a box without an owner proof every local caller has it. Only the App Manager's
+owner door is accepted, a machine request with `X-Wizard-Owner-Door` ([PERMISSIONS.md](PERMISSIONS.md), layer 2); anything
+else gets `403 owner_door_required`. The shell calls `POST store-install/_app-checks` on the App Manager's Store listener,
+which passes the body on after its owner check. Only tools the app marks `annotations.readOnlyHint: true` qualify.
 
 ## Read state, attention and filing
 
