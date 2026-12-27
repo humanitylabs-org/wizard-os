@@ -498,7 +498,14 @@ with the app grant the gateway already holds. Body `{ "op": "list" | "actions" |
 The owner principal is not enough: on a box without an owner proof every local caller has it. Only the App Manager's
 owner door is accepted, a machine request with `X-Wizard-Owner-Door` ([PERMISSIONS.md](PERMISSIONS.md), layer 2); anything
 else gets `403 owner_door_required`. The shell calls `POST store-install/_app-checks` on the App Manager's Store listener,
-which passes the body on after its owner check. Only tools the app marks `annotations.readOnlyHint: true` qualify.
+which passes the body on after its owner check.
+
+The door only proves who approved. What runs is bound to the approval: app, tool, inputs (the account included), reported
+fields and times are sealed with the door key. Before every run the Agent Service checks the seal, the agent's access to
+the app, the gateway's grant key and the live tool's inputs and marks, and calls nothing when one differs; a check whose
+approval no longer fits stops until the owner approves it again. `annotations.readOnlyHint: true` is the app's own word
+and only narrows what is offered: the gate is the owner's approval of that one tool with those inputs, so a wrong hint
+never opens another tool.
 
 ## Read state, attention and filing
 
