@@ -39,6 +39,7 @@ version: 0.6.5
 summary: Edit a talking-head video into a finished vertical short.
 whats_new: Captions follow the speaker.   # optional; one line on what changed in this version
 icon: icon.png              # optional; square PNG/JPEG, 512x512 recommended
+listing: listing/listing.json   # optional; what the Store page and the first-open screen show (see "Listing")
 license: MIT
 source: https://github.com/humanitylabs-org/defleur-video
 publisher: npub1…            # optional; the Wizard ID (Nostr key) credited with this app (#38)
@@ -145,6 +146,65 @@ app's name everywhere else (window titles, Settings, app lists, the Store). A mi
 name: WizardOS Tracker
 short_name: Tracker
 ```
+
+## Listing
+
+`listing` (optional) names a JSON file in the repo that describes the app to an owner who has not used it yet. It is
+written once, in the app's own repo, and shown in two places: the app's Store page before install, and the app's own
+first-open screen ([`style/APP-DESIGN-RULES.md`](../style/APP-DESIGN-RULES.md) rule 9).
+
+```yaml
+listing: listing/listing.json
+```
+
+```json
+{
+  "listing": 1,
+  "headline": "Every chat app you use, in one inbox on your Wizard.",
+  "about": [
+    "Messages brings your WhatsApp, Telegram, Signal and other chats into one inbox that lives on your Wizard.",
+    "Read and reply in one place, filter by network or by your own labels, and send photos and voice notes."
+  ],
+  "screenshots": [
+    { "file": "inbox.png", "caption": "One inbox for every account" },
+    { "file": "thread.png", "caption": "Reply in place, with drafts from your agent" }
+  ],
+  "connect": [
+    { "name": "WhatsApp", "how": "Scan a QR code with your phone" },
+    { "name": "Instagram", "how": "Sign in on instagram.com" }
+  ],
+  "facts": [
+    { "q": "Where your chats are kept", "a": "On your Wizard, the computer you own." },
+    { "q": "What your agent can see", "a": "Nothing until you choose. Every agent starts at No access." }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `listing` | the number 1 (the shape's version) |
+| `headline` | one line, 1 to 80 characters |
+| `about` | 1 to 3 paragraphs, each 1 to 400 characters, plain text |
+| `screenshots` | 2 to 6 items. `file` is the name of a PNG, JPEG or WebP in the same folder as the listing file, at most 400 KB (400,000 bytes). `caption` is one line, 1 to 80 characters. |
+| `connect` | optional, 1 to 16 items, for apps that connect accounts or devices. `name` is one line, 1 to 40 characters; `how` is one line, 1 to 80. |
+| `facts` | 2 to 6 items. `q` is one line, 1 to 60 characters; `a` is 1 to 320 characters. |
+
+Text is plain text: no Markdown or HTML is rendered, and control characters are refused. Only an `about` paragraph and
+a fact's answer (`a`) may hold a line break. Lengths count Unicode characters. Keys not in the table are ignored. The
+listing file and its screenshots are real files inside the repo, never symlinks.
+
+What the manifest already says is reused, never repeated in the file: `name`, `summary`, `version`, `whats_new`,
+`license`, `source` and `personal_data`.
+
+How a listing is written:
+
+- **For the owner, in plain words.** No component names (bridge, container, Matrix).
+- **Screenshots are made from sample data**, never from a real account or a real Wizard. The repo is public, and
+  DECISIONS #118 covers the people in an owner's chats too.
+- **Facts are true of the version they ship with.** An app that declares `personal_data` answers at least where the
+  data is kept and what the agent can see.
+
+An app without a listing still passes: the checker prints a note and the Store page shows only the summary.
 
 ## State storage
 
@@ -266,6 +326,7 @@ Apps without `runtime.package` still install as before. New apps declare it; the
 8c. `home_screen`, if present, is a mapping with only `offline` (boolean), `position_keys` (list as above) and `route_state` (name as above); a non-empty declaration requires a declared `view` with path and port.
 8d. `whats_new`, if present, is one line of 1–140 characters without line breaks or control characters. It says what changed in this version, in words the owner understands. Settings > About & updates shows it next to an app's pending update and right after the update installed (wizard-ux#1191). The App Manager reads it from the App Store's copy of the app, so it always describes the version that copy installs. Apps without it show "no notes".
 8e. `permissions`, if present, is a list of distinct values from `geolocation` (the only one today); anything else fails.
+8f. `listing`, if present, names a file in the repo that follows [Listing](#listing). Each of these is its own named rule: the file exists; it parses as a JSON object; `listing` is 1; `headline`; `about`; the number of screenshots; their captions; every screenshot file exists next to the listing file; is a PNG, JPEG or WebP by its bytes, whatever its name; is at most 400 KB; `connect` (when present); `facts`; and at least two facts when the app declares `personal_data`. Without the key the check passes and prints `NOTE  no listing: the Store page shows only the summary`; a note never fails an app.
 8a. `receives_voice_input`, if present, is a boolean; true requires a declared view with path and port.
 8. `provides` entries, if present, are slot ids (`^[a-z0-9][a-z0-9-]{1,40}$`).
 9. Optional online check (`--github owner/repo`): the repo has the `wizard-app` or `wizard-ai` topic.

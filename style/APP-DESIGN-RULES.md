@@ -77,6 +77,13 @@ Miguel, 31 Oct 2026. In narrow windows (below 600 px) the things you act on most
 - **Messaging apps (James, 31 Oct 2026):** a message thread stays bottom-anchored, newest message at the bottom next to the composer, as in every messenger; Messenger and Chats already work this way. A messaging app's **conversation list** (Messenger's chat list, the Chats list) is **not** flipped: newest conversation stays at the top, because people expect that from every messenger. Its primary controls may still sit in the bottom bar.
 - **Applies to (apps today, 31 Oct 2026):** Notifications (inbox), Manager (Ready updates), Mail (inbox), Podcasts (My feed; the first to adopt it, in 0.3.2), Topics and Wizard Signal (chronological feeds; a ranked view such as Signal's For you keeps best-first). Bottom controls only: Morning Report (a report is read from the top) and MindFeed (one card at a time). Messenger and Chats: threads already comply; their conversation lists stay newest-first. Each app adopts the rule in its next update.
 
+### 9. First open is not an empty state
+Jan, 28 Dec 2026 ([#1928](https://github.com/humanitylabs-org/wizard-os/issues/1928)). An app that needs the owner to connect or set something up before it is useful shows its listing ([`spec/WIZARD_MD.md`](../spec/WIZARD_MD.md#listing)) the first time, and every time until that is done.
+- **What it shows, in order:** the headline; one primary action; how you connect, where each row starts that connection; the facts; and one line saying who made it, the version and the licence, with a link to the source.
+- **Once the app is set up it never shows again by itself.** The same content stays reachable from the app's Settings.
+- **`.wz-empty` stays the rule for an empty list** in an app that is set up.
+- **The headline is a sentence about what the app does**, not the app's name, so rule 3 (the shell draws the one header) still holds.
+
 ### Personal features are tweaks
 
 James, 1 Nov 2026: features only one person wants live in `wizard-ux/web/tweaks/<author>/<id>/` and stay **off for everyone else**. A personal feature is not a new default or a permanent Settings item. Changes to core UX (Home, Settings or the shell) need James’s decision first. Skins and colours remain separate choices; do not turn colour variants into separate skins.
@@ -99,6 +106,7 @@ Source: `wizard-ux/web/core/{skin-host.js,experience.js,slots.json}`, `web/tweak
 - [ ] No own title header in a window: the shell's standard header (rule 3) names the app, and its one or two top actions go through `WizardApp.titlebar`. No hex colours in app CSS.
 - [ ] Under Wizard's app frame (`html[data-wz-frame]`): Search and the one action through `WizardApp.titlebar`, local tabs through `WizardApp.tabs`, no own header or tab bar; `tools/app-frame-check.cjs` passes.
 - [ ] Narrow windows follow rule 8: feeds and inboxes have newest at the bottom, and primary controls sit in a bottom bar; read-from-top and ranked screens, and messaging apps' conversation lists, are not flipped.
+- [ ] An app that needs connecting or setting up shows its listing on first open (rule 9) until that is done, and keeps it reachable from its Settings afterwards.
 
 ## Component contract (normative)
 
@@ -131,7 +139,7 @@ Use kit classes first. App CSS may arrange domain-specific content with `--wz-*`
 - **Sheets:** native `<dialog class="wz-sheet">`, labelled with `aria-labelledby`, `.wz-sheet-x`, `.wz-sheet-grip`, and shared `wizard-sheet.js` / `WzSheet.open`. Narrow = bottom sheet; wide = centred card up to 520px. Preserve focus return. ×, Esc, outside tap, Back and grip swipe close it; Back never exits the app. Text-bearing floating panels, menus and toasts are **opaque**, derived from base + ink (`--wz-panel`), not translucent `--wz-overlay` glass. A backdrop may remain translucent. `overlay` is a transport material, not permission to make text panels see-through.
 - **Inputs:** labelled `.wz-field` / `.wz-input`; `.wz-field-row` and `.wz-field-go` for one-line non-chat forms. Placeholder is not the accessible label. Keep entered text on recoverable failures; add `aria-invalid` and `aria-describedby` to inline errors. Use inputmode/type appropriate to the data, no tiny controls.
 - **Status:** `.wz-pill.ok`, `.warn`, `.off`, `.error`; accompanying text, not colour alone. Success and warning come from each skin's `--wz-success`/`--wz-warning` (light variants in light schemes); danger from `--wz-danger`. Accent means action, **not connected/success**. Loading uses text plus `aria-busy`; meter uses `.wz-meter`.
-- **Empty/error:** `.wz-empty` with a short heading, one sentence and at most one useful action. `.wz-status` with `role="alert"` for actionable failures; `.note` / `role="status"` for nonurgent progress. Do not show raw IDs, stack traces, an empty spinner forever, or green success toasts after every action. Diagnostics belong in `.wz-more`.
+- **Empty/error:** (an app that is not set up yet follows rule 9 instead) `.wz-empty` with a short heading, one sentence and at most one useful action. `.wz-status` with `role="alert"` for actionable failures; `.note` / `role="status"` for nonurgent progress. Do not show raw IDs, stack traces, an empty spinner forever, or green success toasts after every action. Diagnostics belong in `.wz-more`.
 - **Icons:** inline monochrome SVG using `currentColor`, hidden from assistive tech when decorative. Icon-only buttons need a name. App launch icons use the sigil registry in `ICONS.md`; no emoji/stock-icon replacement of app identities. Product imagery, thumbnails, charts and reader illustrations are content, not a second palette for app chrome.
 
 ### Phone, desktop and skins
