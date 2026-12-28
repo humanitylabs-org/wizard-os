@@ -1187,6 +1187,11 @@ MAC_DOWNLOADS = os.environ.get("WIZARD_MAC_DOWNLOADS", "https://downloads.aiwiza
 MAC_DISK_FEEDS = ("os/candidate.json", "os/latest.json", "os-beta/latest.json")
 MAC_REPO = f"{ORG}/try-wizard"
 MAC_STABLE_EVENT = "wizardos-stable-moved"
+# Every For testers cut rebuilds the Mac disk (Miguel, 29 Dec 2026: a fresh install must never need a WizardOS update
+# right after launch; rebuilding it by hand never caught up with hourly cuts). Once a cut is public the train fires
+# repository_dispatch wizardos-testers-cut at try-wizard; its os-image.yml builds disk `next` for the NEWEST For testers
+# release (one build at a time, only the newest pending run waits) and stages it like `-f wizardos=<V>`.
+MAC_TESTERS_EVENT = "wizardos-testers-cut"
 
 
 def mac_disk_for(version: str) -> str | None:
@@ -1231,6 +1236,18 @@ def notify_mac_disk(version: str, step) -> None:
     except Exception as e:  # noqa: BLE001 - never fails a promotion that already landed
         step(f"could not tell {MAC_REPO} that stable is {version} ({str(e)[:160]}); its 6-hourly disk train "
              f"switches os/latest.json instead, or run `gh workflow run os-image.yml -R {MAC_REPO}` (empty version)")
+
+
+def notify_mac_testers_cut(version: str, step) -> None:
+    """Tell try-wizard that For testers is now <version>: its os-image.yml builds a Mac disk for the newest testers cut.
+    Best effort: a failed dispatch never fails the cut (the disk is then rebuilt on the next cut, or by hand)."""
+    try:
+        sh(["gh", "api", "-X", "POST", f"repos/{MAC_REPO}/dispatches", "-f", f"event_type={MAC_TESTERS_EVENT}",
+            "-f", f"client_payload[release]={version}"], timeout=60)
+        step(f"told {MAC_REPO} ({MAC_TESTERS_EVENT}): a Mac disk for For testers {version} builds next (~45-75 min)")
+    except Exception as e:  # noqa: BLE001 - never fails a cut that already landed
+        step(f"WARNING: could not tell {MAC_REPO} that For testers is {version} ({str(e)[:160]}); the next cut asks "
+             f"again, or run `gh workflow run os-image.yml -R {MAC_REPO} -f version=next -f wizardos={version}`")
 
 
 def latest_history(wos: Path, ref: str = "origin/main") -> dict[str, float]:
@@ -1504,6 +1521,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
             step(f"cut merged {rep['cut_pr']}, mirror merged {rep['mirror_pr']}")
             close_replaced_mirrors(V, rep["mirror_pr"], step)
             wait_public(f"{V}.json", sha(rel_json))
+            notify_mac_testers_cut(V, step)
     if mode == "cut":
         rep["outcome"] = (f"CUT {V} onto For testers (latest){' (dry run, local only)' if dry else ''}; For everyone "
                           + (f"follows now (TESTERS_ARE_EVERYONE: promote-soaked, upgrade test from {stable})."
