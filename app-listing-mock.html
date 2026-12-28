@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages: first open and Store page (mock)</title>
+<style>
+  /* Wizard's own Nebula tokens (wizard-os style/tokens.css). No new colours or fonts. */
+  :root {
+    --wz-font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --wz-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --wz-base: #05030c;
+    --wz-text: #f3efff;
+    --wz-text-secondary: #b9b0d8;
+    --wz-text-muted: #7d74a3;
+    --wz-border: rgba(205,190,255,.24);
+    --wz-line: rgba(205,190,255,.13);
+    --wz-accent: #b99bff;
+    --wz-accent-soft: color-mix(in srgb, #b99bff 16%, transparent);
+    --wz-on-accent: #05030c;
+    --wz-surface: color-mix(in srgb, #f3efff 6%, transparent);
+    --wz-surface-raised: color-mix(in srgb, #f3efff 10%, transparent);
+    --wz-success: #4ff0b0;
+    --wz-warning: #ffbe55;
+    --wz-radius: 14px;
+    --teal: #00d6cf; /* the Messages icon's own colour, used only in the Store hero like today's Store does */
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 15px/1.4 var(--wz-font-ui);
+    color: var(--wz-text);
+    background: #0b0817;
+    min-height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  a { color: var(--wz-accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; border-radius: 8px; }
+  h1, h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+
+  /* ---------- mock controls (not part of the design) ---------- */
+  .tweaks {
+    display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
+    padding: 10px 16px; border-bottom: 1px solid var(--wz-line);
+    font-size: 13px; color: var(--wz-text-secondary);
+  }
+  .tweaks b { color: var(--wz-text); font-weight: 600; margin-right: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--wz-border); border-radius: 99px; overflow: hidden; }
+  .seg button { padding: 6px 12px; min-height: 32px; color: var(--wz-text-secondary); }
+  .seg button[aria-pressed="true"] { background: var(--wz-accent-soft); color: var(--wz-text); }
+  .tweaks .note { margin-left: auto; color: var(--wz-text-muted); }
+
+  /* ---------- the Wizard window the app sits in ---------- */
+  .stage { padding: 20px; display: grid; justify-items: center; align-content: start; }
+  .win {
+    width: min(1180px, 100%);
+    border: 1px solid var(--wz-line); border-radius: 12px; overflow: hidden;
+    background: var(--wz-base);
+    transition: width .22s cubic-bezier(.2,.9,.25,1);
+  }
+  body[data-width="phone"] .win { width: 390px; }
+  .bar {
+    display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px;
+    border-bottom: 1px solid var(--wz-line); font-weight: 600;
+  }
+  .bar img { width: 22px; height: 22px; border-radius: 6px; }
+
+  .app { container-type: inline-size; }
+  .view[hidden] { display: none; }
+
+  /* ---------- shared pieces ---------- */
+  .btn {
+    display: inline-grid; place-items: center; min-height: 44px; padding: 0 22px;
+    border-radius: 99px; font-weight: 650; background: var(--wz-accent); color: var(--wz-on-accent);
+  }
+  .btn:active { transform: scale(.98); }
+  .sec { padding: 28px var(--gut) 0; }
+  .sec > h2 { font-size: 19px; font-weight: 750; letter-spacing: -.01em; }
+  .sec > h2 + p { color: var(--wz-text-secondary); margin-top: 4px; max-width: 72ch; }
+  .app { --gut: 16px; }
+  @container (min-width: 600px) { .app > .view { --gut: 28px; } }
+
+  /* facts: a plain two-column list, question left, answer right */
+  .facts { margin-top: 14px; border-top: 1px solid var(--wz-line); }
+  .facts > div { display: grid; gap: 4px 28px; padding: 14px 0; border-bottom: 1px solid var(--wz-line); }
+  .facts dt { font-weight: 650; }
+  .facts dd { color: var(--wz-text-secondary); max-width: 72ch; text-wrap: pretty; }
+  @container (min-width: 760px) { .facts > div { grid-template-columns: 220px 1fr; } }
+
+  /* networks: each row starts that sign-in */
+  .nets { margin-top: 14px; display: grid; gap: 8px; }
+  @container (min-width: 600px) { .nets { grid-template-columns: 1fr 1fr; } }
+  @container (min-width: 960px) { .nets { grid-template-columns: 1fr 1fr 1fr; } }
+  .net {
+    display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center;
+    width: 100%; min-height: 60px; padding: 8px 12px; text-align: left;
+    border: 1px solid var(--wz-line); border-radius: var(--wz-radius); background: var(--wz-surface);
+  }
+  .net:hover { border-color: var(--wz-border); background: var(--wz-surface-raised); }
+  .net .mono {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--wz-surface-raised); font-weight: 700; font-size: 13px; letter-spacing: .02em; color: var(--wz-text-secondary);
+  }
+  .net b { display: block; font-weight: 650; }
+  .net small { display: block; font-size: 13px; color: var(--wz-text-secondary); }
+  .net .go { color: var(--wz-text-muted); font-size: 18px; }
+  .net[disabled] { opacity: .55; cursor: default; }
+  .net[disabled]:hover { border-color: var(--wz-line); background: var(--wz-surface); }
+  .said { min-height: 22px; margin-top: 10px; font-size: 13px; color: var(--wz-text-muted); }
+
+  /* who made it: one quiet line */
+  .made {
+    margin: 28px var(--gut) 0; padding: 16px 0 22px; border-top: 1px solid var(--wz-line);
+    display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--wz-text-muted);
+  }
+  .made b { color: var(--wz-text-secondary); font-weight: 600; }
+
+  /* ---------- first open ---------- */
+  .lead { display: grid; gap: 24px; padding: 32px var(--gut) 0; align-items: center; }
+  @container (min-width: 860px) { .lead { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; } }
+  .lead h1 { font-size: clamp(26px, 4.2cqi, 40px); line-height: 1.1; font-weight: 800; letter-spacing: -.025em; text-wrap: balance; }
+  .lead p { margin-top: 14px; font-size: 17px; color: var(--wz-text-secondary); max-width: 52ch; text-wrap: pretty; }
+  .lead .btn { margin-top: 22px; }
+  .peek { display: grid; justify-items: center; gap: 10px; }
+  .peek figcaption, .shots figcaption { font-size: 12.5px; color: var(--wz-text-muted); text-align: center; }
+
+  /* ---------- sample screens (stand-ins for real screenshots) ---------- */
+  .scr {
+    width: 248px; height: 430px; flex: none; border: 1px solid var(--wz-border); border-radius: 20px; overflow: hidden;
+    background: #0a0714; display: grid; grid-template-rows: auto 1fr auto; font-size: 11.5px; line-height: 1.3;
+  }
+  .scr header { padding: 12px 12px 8px; font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; align-items: baseline; }
+  .scr header small { font-weight: 500; color: var(--wz-text-muted); font-size: 11px; }
+  .scr .body { overflow: hidden; padding: 0 8px; }
+  .chat { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 7px 4px; }
+  .chat .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 10.5px; background: var(--wz-surface-raised); color: var(--wz-text-secondary); }
+  .chat .who { display: flex; gap: 6px; align-items: center; font-weight: 650; }
+  .chat .tag { font-weight: 600; font-size: 9.5px; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--wz-line); color: var(--wz-text-muted); }
+  .chat .last { color: var(--wz-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .chat .meta { text-align: right; color: var(--wz-text-muted); font-size: 10px; display: grid; gap: 3px; justify-items: end; }
+  .chat .n { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--wz-accent); color: var(--wz-on-accent); font-weight: 700; display: grid; place-items: center; font-size: 9.5px; }
+  .scr footer { display: flex; gap: 4px; justify-content: center; padding: 8px; }
+  .scr footer span { padding: 4px 10px; border-radius: 99px; color: var(--wz-text-secondary); background: var(--wz-surface); }
+  .scr footer span.on { background: var(--wz-surface-raised); color: var(--wz-text); font-weight: 650; }
+  .bub { max-width: 78%; padding: 7px 10px; border-radius: 14px; margin: 5px 4px; background: var(--wz-surface-raised); }
+  .bub.me { margin-left: auto; background: var(--wz-accent-soft); }
+  .draft { margin: 8px 4px; padding: 8px 10px; border: 1px dashed var(--wz-border); border-radius: 12px; color: var(--wz-text-secondary); }
+  .draft b { display: block; color: var(--wz-text); font-size: 10.5px; margin-bottom: 2px; }
+  .compose { margin: 0 8px; padding: 7px 10px; border-radius: 99px; background: var(--wz-surface); color: var(--wz-text-muted); width: 100%; }
+  .acct { display: flex; justify-content: space-between; align-items: center; padding: 10px; margin: 6px 4px; border-radius: 12px; background: var(--wz-surface); }
+  .acct b { font-weight: 650; }
+  .pill { font-size: 10px; font-weight: 650; padding: 2px 7px; border-radius: 99px; }
+  .pill.ok { color: var(--wz-success); background: color-mix(in srgb, var(--wz-success) 13%, transparent); }
+  .pill.warn { color: var(--wz-warning); background: color-mix(in srgb, var(--wz-warning) 13%, transparent); }
+  .opt { display: grid; grid-template-columns: 16px 1fr; gap: 8px; padding: 9px 10px; margin: 6px 4px; border-radius: 12px; background: var(--wz-surface); }
+  .opt i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--wz-text-muted); margin-top: 1px; }
+  .opt.on i { border: 4px solid var(--wz-accent); }
+  .opt b { font-weight: 650; display: block; }
+  .opt small { color: var(--wz-text-secondary); font-size: 10.5px; }
+
+  /* ---------- Store page (today's layout, with the added sections) ---------- */
+  .hero { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; padding: 30px var(--gut) 22px; overflow: hidden; isolation: isolate; }
+  .hero::before { content: ""; position: absolute; inset: -40% -20% 0; z-index: -1; filter: blur(10px);
+    background: radial-gradient(60% 70% at 25% 60%, color-mix(in srgb, var(--teal) 34%, transparent), transparent 70%), radial-gradient(50% 60% at 85% 30%, color-mix(in srgb, #3f6bff 30%, transparent), transparent 70%); }
+  .hero img { width: 96px; height: 96px; border-radius: 22px; border: 1px solid var(--wz-line); }
+  .hero h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  .hero p { margin-top: 4px; font-size: 13px; color: var(--wz-text-secondary); }
+  .hero .btn { min-height: 36px; margin-top: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 var(--gut); padding: 12px 0; border-block: 1px solid var(--wz-line); }
+  .stats div { text-align: center; padding: 0 4px; border-right: 1px solid var(--wz-line); min-width: 0; }
+  .stats div:last-child { border-right: 0; }
+  .stats b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stats small { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--wz-text-muted); }
+  .shots { margin-top: 14px; display: flex; gap: 14px; overflow-x: auto; padding-bottom: 10px; scroll-snap-type: x proximity; }
+  .shots figure { margin: 0; display: grid; gap: 8px; scroll-snap-align: start; }
+  .about p { margin-top: 12px; font-size: 17px; line-height: 1.45; max-width: 72ch; text-wrap: pretty; }
+  .about p + p { font-size: 15px; color: var(--wz-text-secondary); }
+  .news { margin-top: 12px; display: grid; gap: 10px; }
+  .news li { display: grid; gap: 2px 16px; }
+  @container (min-width: 600px) { .news li { grid-template-columns: 170px 1fr; } }
+  .news time { color: var(--wz-text-muted); font-size: 13px; }
+  .deps { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .deps span { padding: 8px 12px; border-radius: var(--wz-radius); border: 1px solid var(--wz-line); background: var(--wz-surface); font-weight: 600; font-size: 14px; }
+  .info { margin-top: 10px; }
+  .info div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--wz-line); font-size: 14px; }
+  .info dt { color: var(--wz-text-secondary); }
+  .info dd { text-align: right; overflow-wrap: anywhere; }
+  .end { height: 28px; }
+
+  /* "what this mock adds" marker */
+  .added { position: relative; }
+  body[data-marks="on"] .added::after {
+    content: "Added"; position: absolute; top: 28px; right: var(--gut);
+    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 99px; color: var(--wz-on-accent); background: var(--wz-accent);
+  }
+  body[data-marks="on"] .info .added-row dt::after { content: " · added"; color: var(--wz-accent); }
+
+  @media (prefers-reduced-motion: reduce) { .win { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="tweaks" aria-label="Mock controls">
+  <span><b>Screen</b>
+    <span class="seg" data-tweak="view">
+      <button data-v="first">Messages, first open</button>
+      <button data-v="store">App Store page</button>
+    </span>
+  </span>
+  <span><b>Width</b>
+    <span class="seg" data-tweak="width">
+      <button data-v="desktop">Desktop window</button>
+      <button data-v="phone">Phone</button>
+    </span>
+  </span>
+  <span id="marksWrap"><b>Mark what is new</b>
+    <span class="seg" data-tweak="marks">
+      <button data-v="on">On</button>
+      <button data-v="off">Off</button>
+    </span>
+  </span>
+  <span class="note">Mock. Wording is a draft. Screens are samples, not real chats.</span>
+</div>
+
+<div class="stage">
+  <div class="win">
+    <div class="bar"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CjxkZWZzPgogPGxpbmVhckdyYWRpZW50IGlkPSJiYXNlIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMTcxMjFGIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMEMwQTEyIi8+PC9saW5lYXJHcmFkaWVudD4KIDxyYWRpYWxHcmFkaWVudCBpZD0idG9wIiBjeD0iLjUiIGN5PSItLjA4IiByPSIuNzUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzAwRDZDRiIgc3RvcC1vcGFjaXR5PSIuNDAiLz48c3RvcCBvZmZzZXQ9Ii44IiBzdG9wLWNvbG9yPSIjMDBENkNGIiBzdG9wLW9wYWNpdHk9IjAiLz48L3JhZGlhbEdyYWRpZW50PgogPHJhZGlhbEdyYWRpZW50IGlkPSJib3QiIGN4PSIuNSIgY3k9IjEuMiIgcj0iLjYiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzAwRDZDRiIgc3RvcC1vcGFjaXR5PSIuMjYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwMEQ2Q0YiIHN0b3Atb3BhY2l0eT0iMCIvPjwvcmFkaWFsR3JhZGllbnQ+CiA8cmFkaWFsR3JhZGllbnQgaWQ9ImJsb29tIiBjeD0iLjUiIGN5PSIuNSIgcj0iLjUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzAwRDZDRiIgc3RvcC1vcGFjaXR5PSIuNDIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwMEQ2Q0YiIHN0b3Atb3BhY2l0eT0iMCIvPjwvcmFkaWFsR3JhZGllbnQ+CiA8bGluZWFyR3JhZGllbnQgaWQ9InNoZWVuIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZGRkZGIiBzdG9wLW9wYWNpdHk9Ii4wNyIvPjxzdG9wIG9mZnNldD0iLjM4IiBzdG9wLWNvbG9yPSIjRkZGRkZGIiBzdG9wLW9wYWNpdHk9IjAiLz48L2xpbmVhckdyYWRpZW50PgogPGxpbmVhckdyYWRpZW50IGlkPSJsaXQiIHgxPSIuNCIgeTE9IjAiIHgyPSIuNiIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzk0RUVFQiIvPjxzdG9wIG9mZnNldD0iLjQ2IiBzdG9wLWNvbG9yPSIjMDBENkNGIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDVBRUFGIi8+PC9saW5lYXJHcmFkaWVudD4KIDxmaWx0ZXIgaWQ9InNvZnQiIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPjxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjIyIi8+PC9maWx0ZXI+CiA8ZmlsdGVyIGlkPSJsaWZ0IiB4PSItMTAlIiB5PSItMTAlIiB3aWR0aD0iMTIwJSIgaGVpZ2h0PSIxMzAlIj48ZmVEcm9wU2hhZG93IGR4PSIwIiBkeT0iOCIgc3RkRGV2aWF0aW9uPSIxMCIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4zNSIvPjwvZmlsdGVyPgogPGNsaXBQYXRoIGlkPSJzcSI+PHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxNjQiLz48L2NsaXBQYXRoPgo8L2RlZnM+CjxnIGNsaXAtcGF0aD0idXJsKCNzcSkiPgogPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIGZpbGw9InVybCgjYmFzZSkiLz4KIDxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiBmaWxsPSJ1cmwoI3RvcCkiLz4KIDxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiBmaWxsPSJ1cmwoI2JvdCkiLz4KIDxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMTYwIiBmaWxsPSJ1cmwoI2Jsb29tKSIgZmlsdGVyPSJ1cmwoI3NvZnQpIi8+CiA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3Ni44IDc2LjgpIHNjYWxlKDAuNykiIGZpbHRlcj0idXJsKCNsaWZ0KSI+PHBhdGggZD0iTTE3MyAxMDNIMzM5QzM4NCAxMDMgNDIyIDE0MCA0MjIgMTg2VjI2NUM0MjIgMzExIDM4NCAzNDggMzM5IDM0OEgyMzlDMjA3IDM4MiAxNTcgNDAzIDEwNCA0MDlDMTIwIDM5MiAxMzEgMzY5IDEzNyAzMzlDMTA5IDMyNiA5MCAyOTcgOTAgMjY1VjE4NkM5MCAxNDAgMTI4IDEwMyAxNzMgMTAzWk0xOTEgMzEwSDMyNUwyNzkgMTc2QzI3MyAxNjAgMjY1IDE0NiAyNDggMTM3QzI0NSAxMzYgMjQzIDEzOCAyNDQgMTM5QzI1MyAxNTAgMjUyIDE2MCAyNDUgMTc2WiIgZmlsbD0idXJsKCNsaXQpIiBmaWxsLXJ1bGU9Im5vbnplcm8iLz48L2c+CiA8cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0idXJsKCNzaGVlbikiLz4KPC9nPgo8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNTA4IiBoZWlnaHQ9IjUwOCIgcng9IjE2MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDBENkNGIiBzdHJva2Utb3BhY2l0eT0iLjM4IiBzdHJva2Utd2lkdGg9IjQiLz4KPC9zdmc+"><span id="barName">Messages</span></div>
+    <main class="app">
+      <section class="view" id="first" aria-label="Messages, first open"></section>
+      <section class="view" id="store" aria-label="App Store page for Messages" hidden></section>
+    </main>
+  </div>
+</div>
+
+<script>
+/* One listing, written once in the app's own repo. Both screens below are drawn from it. */
+const LISTING = {
+  name: 'Messages',
+  publisher: 'Humanity Labs', storePublisher: 'humanitylabs-org',
+  version: '0.2.0', build: 309, updated: '26 Dec 2026',
+  license: 'MIT', source: 'https://github.com/humanitylabs-org/wizard-messenger',
+  reads: 'Your messages',
+  headline: 'Every chat app you use, in one inbox on your Wizard.',
+  pitch: 'Connect WhatsApp, Telegram, Signal, Instagram, Slack and more, then read and reply in one place. Your chats are kept on your Wizard, and your agent sees nothing until you say so.',
+  about: [
+    'Messages brings your WhatsApp, Telegram, Signal, Instagram, Slack and other chats into one inbox that lives on your Wizard.',
+    'Read and reply in one place, filter by network or by your own labels, and send photos and voice notes. When you allow it, your agent can catch you up on a busy chat or draft a reply for you to review.'
+  ],
+  networks: [
+    { name: 'WhatsApp', mono: 'WA', how: 'Scan a QR code with your phone' },
+    { name: 'Telegram', mono: 'TG', how: 'Scan a QR code, or phone number and code' },
+    { name: 'Signal', mono: 'SI', how: 'Scan a QR code with your phone' },
+    { name: 'Instagram', mono: 'IG', how: 'Sign in on instagram.com' },
+    { name: 'Facebook Messenger', mono: 'FB', how: 'Sign in on facebook.com' },
+    { name: 'Slack', mono: 'SL', how: 'Sign in on slack.com, or an emailed code' },
+    { name: 'X', mono: 'X', how: 'Sign in on x.com' },
+    { name: 'LinkedIn', mono: 'LI', how: 'Sign in on linkedin.com' },
+    { name: 'LINE', mono: 'LN', how: 'Scan a QR code, or email and password' },
+    { name: 'Google Messages', mono: 'GM', how: 'Sign in with Google, then confirm on your phone' },
+    { name: 'KakaoTalk', mono: 'KT', how: 'Not available yet', soon: true }
+  ],
+  facts: [
+    ['Where your chats are kept', 'On your Wizard, the computer you own. Messages connects to each network from there, the way a linked device or a browser tab does. Each network still sees your messages with it, as it does today.'],
+    ['How sign-in works', 'With a QR code, you approve the link from your phone. For the others, you sign in on the network’s real website in a private window that is closed and wiped when you finish. That route keeps the login session, never your password.'],
+    ['What your agent can see', 'Nothing until you choose. Every agent starts at No access. You can raise one to Read-only or Draft-only, and lower it again at any time.'],
+    ['What to know', 'Chats are saved on your Wizard’s disk without extra encryption, so anyone who can get into that computer could read them. The connections use open-source bridges that the networks themselves do not endorse.'],
+    ['If you change your mind', 'Disconnect an account and its copies are removed from your Wizard. Nothing is deleted on the network itself.']
+  ],
+  screens: [
+    ['inbox', 'One inbox for every account'],
+    ['thread', 'Reply in place, with drafts from your agent'],
+    ['accounts', 'See each account’s state at a glance'],
+    ['agent', 'You set what each agent can see']
+  ],
+  news: [
+    ['0.2.0 (309)', '26 Dec', 'Holding a chat now shows four choices: Mark read, Mute, Priority and Labels.']
+  ],
+  uses: ['Contacts', 'Tinfoil', 'Notifications'],
+  gives: ['messaging']
+};
+
+const ICON = document.querySelector('.bar img').src;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+
+/* ----- sample screens ----- */
+const chat = (ini, who, tag, last, time, n) => `<div class="chat"><span class="av">${ini}</span><span><span class="who">${who}<span class="tag">${tag}</span></span><span class="last">${last}</span></span><span class="meta">${time}${n ? `<span class="n">${n}</span>` : ''}</span></div>`;
+const SCREENS = {
+  inbox: `<div class="scr"><header>Inbox<small>3 accounts</small></header><div class="body">
+      ${chat('ML', 'Mara Lind', 'WhatsApp', 'Landing at 6, see you there', '14:02', 2)}
+      ${chat('DC', 'Design crew', 'Slack', 'Tomas: new build is up', '13:40', 5)}
+      ${chat('AK', 'Ana Kovac', 'Telegram', 'You: sounds good', '12:15', '')}
+      ${chat('RS', 'Ravi S.', 'Instagram', 'Sent a photo', '11:58', 1)}
+      ${chat('FM', 'Family', 'WhatsApp', 'Dad: dinner on Sunday?', '09:21', '')}
+      ${chat('JP', 'Jo Park', 'Signal', 'Thanks for yesterday', 'Mon', '')}
+    </div><footer><span class="on">All</span><span>Unread 8</span><span>Filter</span></footer></div>`,
+  thread: `<div class="scr"><header>Mara Lind<small>WhatsApp</small></header><div class="body">
+      <div class="bub">Landing at 6, see you there</div>
+      <div class="bub">Can you bring the charger?</div>
+      <div class="bub me">Yes, already packed</div>
+      <div class="draft"><b>Draft from your agent</b>I’ll be at arrivals, gate B. Text me when you have your bag.</div>
+    </div><footer><span class="compose">Message</span></footer></div>`,
+  accounts: `<div class="scr"><header>Accounts</header><div class="body">
+      <div class="acct"><b>WhatsApp</b><span class="pill ok">Connected</span></div>
+      <div class="acct"><b>Telegram</b><span class="pill ok">Connected</span></div>
+      <div class="acct"><b>Slack</b><span class="pill warn">Needs sign-in</span></div>
+      <div class="acct"><b>Add an account</b><span>+</span></div>
+    </div><footer></footer></div>`,
+  agent: `<div class="scr"><header>Agent access<small>Your Wizard agent</small></header><div class="body">
+      <div class="opt on"><i></i><span><b>No access</b><small>The agent sees no chats.</small></span></div>
+      <div class="opt"><i></i><span><b>Read-only</b><small>Reads chats. Changes nothing.</small></span></div>
+      <div class="opt"><i></i><span><b>Draft-only</b><small>Writes drafts. You send them.</small></span></div>
+    </div><footer></footer></div>`
+};
+
+/* ----- shared sections ----- */
+const facts = L => `<dl class="facts">${L.facts.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('')}</dl>`;
+const made = (L, extra) => `<p class="made"><span><b>${esc(L.name)} ${esc(L.version)}</b> (${L.build})</span><span>Made by ${esc(L.publisher)}</span><span>Open source, ${esc(L.license)}</span><a href="${esc(L.source)}">Source</a>${extra}</p>`;
+
+/* ----- Messages, first open ----- */
+function first(L) {
+  return `
+  <div class="lead">
+    <div>
+      <h1>${esc(L.headline)}</h1>
+      <p>${esc(L.pitch)}</p>
+      <button class="btn" id="go">Connect an account</button>
+    </div>
+    <figure class="peek">${SCREENS.inbox}<figcaption>Sample inbox with three accounts connected</figcaption></figure>
+  </div>
+
+  <div class="sec">
+    <h2>Pick an account to connect</h2>
+    <p>Each one connects the way that network already allows. You can add more later.</p>
+    <div class="nets">${L.networks.map(n => `<button class="net" ${n.soon ? 'disabled' : ''} data-net="${esc(n.name)}"><span class="mono">${esc(n.mono)}</span><span><b>${esc(n.name)}</b><small>${esc(n.how)}</small></span><span class="go" aria-hidden="true">${n.soon ? '' : '›'}</span></button>`).join('')}</div>
+    <p class="said" role="status" id="said"></p>
+  </div>
+
+  <div class="sec">
+    <h2>Before you connect</h2>
+    ${facts(L)}
+  </div>
+
+  ${made(L, '<a href="#" data-goto="store">What’s new</a><a href="#" data-goto="store">Store page</a>')}`;
+}
+
+/* ----- App Store page ----- */
+function store(L) {
+  return `
+  <div class="hero">
+    <img alt="" src="${ICON}">
+    <div><h1>${esc(L.name)}</h1><p>App · ${esc(L.storePublisher)}</p><button class="btn">Get</button></div>
+  </div>
+  <div class="stats">
+    <div><b>App</b><small>Kind</small></div>
+    <div><b>${esc(L.version)}</b><small>Version</small></div>
+    <div><b>${esc(L.updated.replace(/ \d{4}$/, ''))}</b><small>Updated</small></div>
+    <div><b>${esc(L.reads)}</b><small>Reads</small></div>
+  </div>
+
+  <div class="sec added">
+    <h2>What it looks like</h2>
+    <div class="shots">${L.screens.map(([id, cap]) => `<figure>${SCREENS[id]}<figcaption>${esc(cap)}</figcaption></figure>`).join('')}</div>
+  </div>
+
+  <div class="sec about added">
+    <h2>About</h2>
+    ${L.about.map(p => `<p>${esc(p)}</p>`).join('')}
+  </div>
+
+  <div class="sec added">
+    <h2>How you connect</h2>
+    <div class="nets">${L.networks.filter(n => !n.soon).map(n => `<div class="net"><span class="mono">${esc(n.mono)}</span><span><b>${esc(n.name)}</b><small>${esc(n.how)}</small></span><span></span></div>`).join('')}</div>
+  </div>
+
+  <div class="sec added">
+    <h2>Before you install</h2>
+    ${facts(L)}
+  </div>
+
+  <div class="sec added">
+    <h2>What’s new</h2>
+    <ul class="news">${L.news.map(([v, d, t]) => `<li><time>${esc(d)} · ${esc(v)}</time><span>${esc(t)}</span></li>`).join('')}</ul>
+  </div>
+
+  <div class="sec">
+    <h2>Works with</h2>
+    <p>Messages uses these. Wizard installs anything missing first.</p>
+    <div class="deps">${L.uses.map(u => `<span>${esc(u)}</span>`).join('')}</div>
+  </div>
+
+  <div class="sec">
+    <h2>Information</h2>
+    <dl class="info">
+      <div><dt>Publisher</dt><dd>${esc(L.storePublisher)}</dd></div>
+      <div><dt>Version</dt><dd>${esc(L.version)} (${L.build})</dd></div>
+      <div class="added-row"><dt>Updated</dt><dd>${esc(L.updated)}</dd></div>
+      <div class="added-row"><dt>Licence</dt><dd>Open source, ${esc(L.license)}</dd></div>
+      <div class="added-row"><dt>Reads</dt><dd>${esc(L.reads)}</dd></div>
+      <div><dt>Runs on</dt><dd>amd64 · arm64</dd></div>
+      <div><dt>Source</dt><dd><a href="${esc(L.source)}">View source on GitHub</a></dd></div>
+    </dl>
+  </div>
+  <div class="end"></div>`;
+}
+
+document.getElementById('first').innerHTML = first(LISTING);
+document.getElementById('store').innerHTML = store(LISTING);
+
+/* ----- mock controls ----- */
+const state = Object.assign({ view: 'first', width: 'desktop', marks: 'on' }, JSON.parse(localStorage.getItem('appListingMock') || '{}'));
+function apply() {
+  document.getElementById('first').hidden = state.view !== 'first';
+  document.getElementById('store').hidden = state.view !== 'store';
+  document.getElementById('barName').textContent = state.view === 'store' ? 'App Store' : 'Messages';
+  document.getElementById('marksWrap').hidden = state.view !== 'store';
+  document.body.dataset.width = state.width;
+  document.body.dataset.marks = state.view === 'store' ? state.marks : 'off';
+  for (const seg of document.querySelectorAll('[data-tweak]'))
+    for (const b of seg.children) b.setAttribute('aria-pressed', String(state[seg.dataset.tweak] === b.dataset.v));
+  localStorage.setItem('appListingMock', JSON.stringify(state));
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tweak] button');
+  if (t) { state[t.parentElement.dataset.tweak] = t.dataset.v; apply(); return; }
+  const g = e.target.closest('[data-goto]');
+  if (g) { e.preventDefault(); state.view = g.dataset.goto; apply(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('#go')) { document.querySelector('#first .net').focus(); return; }
+  const n = e.target.closest('#first .net:not([disabled])');
+  if (n) document.getElementById('said').textContent = 'In the real app this opens the ' + n.dataset.net + ' sign-in.';
+});
+apply();
+</script>
+</body>
+</html>
