@@ -6,6 +6,9 @@
 # until the window ends and then cuts (`cut --wait-deferred`, wizard-os#669; the old RELEASE_CUT_PENDING sweep needed a
 # repo variable the builder app can't write, so a deferred cut waited for the daily sweep).
 # Mirror PRs merge on the automated `release-mirror/byte-identical` check (DECISIONS #96 as amended).
+# Once a cut is public the train fires repository_dispatch `wizardos-testers-cut` at try-wizard (release_train.py
+# notify_mac_testers_cut), whose os-image.yml rebuilds the Mac install disk for the newest For testers release, so a
+# fresh install never needs a WizardOS update right after launch. A failed dispatch only warns; the cut stands.
 # Testers are everyone (Miguel, 8 Dec 2026, until launch): while tools/release_train.py TESTERS_ARE_EVERYONE is True,
 # the `everyone` job promotes the release just cut to For everyone in the same run (promote-soaked: no soak, the
 # installed upgrade test, no open release-blocker, the checked mirror). Set the switch to False at launch and this job

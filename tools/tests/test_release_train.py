@@ -1418,6 +1418,32 @@ class MacDiskGate(unittest.TestCase):
         self.assertIn("could not tell", steps[-1])
         self.assertIn("6-hourly", steps[-1])
 
+    def test_a_public_testers_cut_tells_try_wizard_and_never_fails_on_it(self):
+        steps = []
+        with mock.patch.object(rt, "sh", return_value="") as sh:
+            rt.notify_mac_testers_cut("0.3.781", steps.append)
+        cmd = sh.call_args[0][0]
+        self.assertEqual(cmd[:4], ["gh", "api", "-X", "POST"])
+        self.assertIn("repos/humanitylabs-org/try-wizard/dispatches", cmd)
+        self.assertIn("event_type=wizardos-testers-cut", cmd)
+        self.assertIn("client_payload[release]=0.3.781", cmd)
+        self.assertIn("Mac disk for For testers 0.3.781", steps[-1])
+        for err in (rt.Stop("HTTP 403"), OSError("network down")):
+            with mock.patch.object(rt, "sh", side_effect=err):
+                rt.notify_mac_testers_cut("0.3.781", steps.append)   # never raises
+            self.assertIn("WARNING: could not tell", steps[-1])
+            self.assertIn("-f wizardos=0.3.781", steps[-1])
+
+    def test_run_notifies_once_the_cut_is_public_and_never_on_a_dry_run(self):
+        src = (ROOT / "tools" / "release_train.py").read_text()
+        head, tail = src.split('wait_public(f"{V}.json", sha(rel_json))', 1)
+        self.assertTrue(tail.lstrip().startswith("notify_mac_testers_cut(V, step)"))
+        # Inside the cut's `if not dry:` block, after the cut and its mirror merged.
+        block = head.rsplit("        if not dry:\n", 1)[1]
+        self.assertIn('rep["cut_pr"] = open_and_merge(', block)
+        self.assertIn('rep["mirror_pr"] = open_and_merge(', block)
+        self.assertEqual(src.count("notify_mac_testers_cut(V, step)"), 1)
+
     def test_run_notifies_after_the_public_stable_pointer_moved(self):
         src = (ROOT / "tools" / "release_train.py").read_text()
         tail = src.split('wait_public("stable"', 1)[1]
