@@ -110,8 +110,30 @@ class Inputs(unittest.TestCase):
         self.assertEqual(self.compare([{"filename": "docs/old.ts", "previous_filename": "packages/old.ts"}])[0],
                          ["packages/old.ts"])
 
-    def test_compare_cap_fails_closed(self):
-        self.assertIsNone(self.compare([{"filename": f"docs/{i}"} for i in range(300)])[0])
+    def test_compare_cap_fails_closed_when_the_local_diff_fails(self):
+        with patch.object(check, "local_changed_files", return_value=(None, "clone failed")):
+            self.assertIsNone(self.compare([{"filename": f"docs/{i}"} for i in range(300)])[0])
+
+    def test_compare_cap_falls_back_to_the_local_diff(self):
+        capped = [{"filename": f"docs/{i}"} for i in range(300)]
+        with patch.object(check, "local_changed_files", return_value=([f"docs/{i}" for i in range(305)], "")):
+            self.assertEqual(self.compare(capped), ([], ""))
+        with patch.object(check, "local_changed_files", return_value=(["docs/a", "packages/old.ts", "lib/new.ts"], "")):
+            self.assertEqual(self.compare(capped)[0], ["packages/old.ts"])
+
+    def test_local_diff_reads_both_sides_of_a_rename(self):
+        def run(cmd, **kw):
+            out = "M\0docs/a\0R087\0packages/old.ts\0lib/new.ts\0A\0Dockerfile\0" if cmd[:1] == ["git"] and "diff" in cmd else ""
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+        with patch.object(check.subprocess, "run", side_effect=run):
+            self.assertEqual(check.local_changed_files("org/repo", "a" * 40, "b" * 40),
+                             (["docs/a", "packages/old.ts", "lib/new.ts", "Dockerfile"], ""))
+
+    def test_local_diff_rejects_a_diverged_base(self):
+        def run(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 1 if "merge-base" in cmd else 0, "", "")
+        with patch.object(check.subprocess, "run", side_effect=run):
+            self.assertIsNone(check.local_changed_files("org/repo", "a" * 40, "b" * 40)[0])
 
     def test_diverged_base_rejected(self):
         self.assertIsNone(self.compare([], "diverged")[0])

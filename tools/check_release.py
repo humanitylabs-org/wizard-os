@@ -319,11 +319,41 @@ def changed_inputs(repo: str, base: str, head: str, inputs: list[str]) -> tuple[
     d = json.loads(r.stdout)
     if d["status"] not in ("ahead", "identical"):
         return None, f"{base[:12]} is not an ancestor of {head[:12]} ({d['status']})"
-    if len(d["files"]) >= 300:   # GitHub's compare lists at most 300 files: can't prove nothing changed
-        return None, f"{len(d['files'])} files changed, at GitHub's compare cap; check with a local git diff"
-    # A rename OUT of an input directory is still a change to an image input.
-    paths = {p for f in d["files"] for p in (f["filename"], f.get("previous_filename")) if p}
+    if len(d["files"]) >= 300:   # GitHub's compare lists at most 300 files: can't prove nothing changed from it
+        files, why = local_changed_files(repo, base, head)
+        if files is None:
+            return None, f"{len(d['files'])} files changed, at GitHub's compare cap; local git diff failed ({why})"
+        paths = set(files)
+    else:
+        # A rename OUT of an input directory is still a change to an image input.
+        paths = {p for f in d["files"] for p in (f["filename"], f.get("previous_filename")) if p}
     return sorted(f for f in paths if any(fnmatch.fnmatch(f, g) for g in inputs)), ""
+
+
+def local_changed_files(repo: str, base: str, head: str) -> tuple[list[str] | None, str]:
+    """Every path changed between base and head (both sides of a rename), from a blobless clone: the full list when
+    GitHub's compare stops at 300 files. Fails closed (None) when the clone, the ancestry or the diff can't be read."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        clone = subprocess.run(["gh", "repo", "clone", repo, td, "--", "--filter=blob:none", "--no-checkout", "-q"],
+                               capture_output=True, text=True)
+        if clone.returncode != 0:
+            return None, ((clone.stderr or "").strip().splitlines() or ["clone failed"])[-1][:160]
+        anc = subprocess.run(["git", "-C", td, "merge-base", "--is-ancestor", base, head], capture_output=True, text=True)
+        if anc.returncode != 0:
+            return None, f"{base[:12]} is not an ancestor of {head[:12]}"
+        diff = subprocess.run(["git", "-C", td, "diff", "--name-status", "-M", "-z", base, head],
+                              capture_output=True, text=True)
+        if diff.returncode != 0:
+            return None, ((diff.stderr or "").strip().splitlines() or ["diff failed"])[-1][:160]
+    parts = diff.stdout.split("\0")
+    files, i = [], 0
+    while i < len(parts) and parts[i]:
+        status = parts[i]
+        n = 2 if status[:1] in ("R", "C") else 1
+        files += parts[i + 1:i + 1 + n]
+        i += 1 + n
+    return files, ""
 
 
 def workflow_paths(repo: str, ref: str, workflow: str) -> tuple[list[str] | None, str]:
