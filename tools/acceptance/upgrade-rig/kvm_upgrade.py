@@ -17,7 +17,8 @@ The rig is the one documented in docs/acceptance/promote-0.3.65.md and promote-0
   the guest reports CertDomains and accepts `tailscale cert` (simulates an owner who turned HTTPS on), so installs end
   box-only, and the Troubleshooter's Serve check is an infrastructure limit, not a release failure;
 - both installs run the PUBLIC command (`curl -fsSL https://aiwizards.com/os.sh | ... bash -s start`) as an agent
-  would (agent-safe env), polled through ~/.wizard-os/install-status.json.
+  would (agent-safe env) on a For everyone box (`WIZARD_CHANNEL=stable`), polled through
+  ~/.wizard-os/install-status.json.
 
 Passing means: the upgrade ended `done`; release.json names the candidate, status `pinned`, every check ok; Hermes
 config.yaml/.env/SOUL.md are byte-identical; the Hermes API answers; the shell answers; `wizard doctor` and
@@ -63,6 +64,10 @@ GUEST_UNIT = "wizard-train-guest"
 ROOT_ENV = "export PATH=/root/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin XDG_RUNTIME_DIR=/run/user/0; "
 # An agent-run install (what owners do: they paste one sentence to their agent): detached, restart deferred.
 AGENT_ENV = "_HERMES_GATEWAY=1 HERMES_SESSION_PLATFORM=telegram "
+# The guest is a For everyone box, the ones a promotion reaches (wizard-os#1965). A box that names no channel follows
+# For testers (wizard-app-manager#1743), which releases move to stock Runtipi: its store only carries the NEWEST For
+# testers apps, so an older release can never be installed there as pinned.
+CHANNEL_ENV = "WIZARD_CHANNEL=stable "
 # Installing an OLD Stable (wizard-os#856): its App Manager runs Runtipi's setup without --version, so the setup asks
 # api.github.com for the latest Runtipi WITHOUT a token (60 calls an hour per IP, wizard-app-manager#808). On a shared
 # GitHub-hosted runner that limit is often used up: the install then stops after only "Installing runtipi..." and the
@@ -418,10 +423,7 @@ def snapshot() -> dict:
             snap["files"][k] = v
         else:
             snap[k] = v
-    try:
-        snap["release"] = json.loads(guest("cat /root/.wizard-os/release.json", check=False))
-    except ValueError:
-        snap["release"] = {}
+    snap["release"] = release_record()
     snap["maintenance_helper"] = maintenance_helper()
     snap["containers"] = guest("docker ps --format '{{.Names}}' | sort | while read n; do "
                                "echo \"$n $(docker inspect -f '{{.Image}} {{.State.StartedAt}}' $n)\"; done",
@@ -524,7 +526,7 @@ def maintenance_helper() -> dict:
 
 
 def install(release: str, label: str, release_base: str | None) -> tuple[dict, float]:
-    env = AGENT_ENV + f"WIZARD_RELEASE={shlex.quote(release)} WIZARD_STRICT=1 "
+    env = AGENT_ENV + CHANNEL_ENV + f"WIZARD_RELEASE={shlex.quote(release)} WIZARD_STRICT=1 "
     if release_base:
         env += f"WIZARD_RELEASE_BASE={shlex.quote(release_base)} "
     gw = lambda: guest("systemctl --user show -p MainPID --value hermes-gateway; "   # noqa: E731
@@ -549,6 +551,29 @@ def install(release: str, label: str, release_base: str | None) -> tuple[dict, f
         time.sleep(10)
     time.sleep(10)
     return st, secs
+
+
+def failed_checks(rel: dict) -> list[str]:
+    """What release.json's read-back found different from the release, one line per check."""
+    return [f"{c.get('name')}: {c.get('observed')} (release: {c.get('expected')})"
+            for c in rel.get("checks") or [] if not c.get("ok")]
+
+
+def install_problem(release: str, st: dict, rel: dict) -> str:
+    """Why an install did not end `done`. Its failure_reason is only the last log line that looks like an error, so
+    what the read-back found different is named first (wizard-os#1965: drift was reported as a Tailscale 501)."""
+    why = st.get("failure_reason") or st.get("message")
+    bad = failed_checks(rel) if rel.get("release") == release else []
+    if bad:
+        why = f"release.json {rel.get('status')}: {'; '.join(bad)} (last error line in the log: {why})"
+    return f"installing {release} ended {st.get('state')}: {why}"
+
+
+def release_record() -> dict:
+    try:
+        return json.loads(guest("cat /root/.wizard-os/release.json", check=False))
+    except ValueError:
+        return {}
 
 
 def github_api_auth(on: bool) -> bool:
@@ -602,7 +627,7 @@ def run(frm: str, to: str, release_base: str | None, keep: bool, max_golden_age:
                 github_api_auth(False)
         report["install_from"] = {"state": st.get("state"), "seconds": round(secs)}
         if st.get("state") != "done":
-            report["problems"].append(f"installing {frm} ended {st.get('state')}: {st.get('failure_reason') or st.get('message')}")
+            report["problems"].append(install_problem(frm, st, release_record()))
             return report
         if helper_removed:
             say("owner removes the maintenance helper before the upgrade (wam maintain remove)")
@@ -687,7 +712,7 @@ def markdown(r: dict) -> str:
              "(stands in for the owner's approval); a test-only `tailscale` wrapper simulates HTTPS turned on. "
              "Headscale has no Serve, so installs end box-only. Nothing ran on a real box. "
              f"Upgrade release base: {r.get('release_base')}. os.sh sha256 `{r.get('os_sh_sha256', '')[:16]}…`.", "",
-             f"- Install {r['from']} (public command, agent-run, `WIZARD_STRICT=1`): "
+             f"- Install {r['from']} (public command, agent-run, `WIZARD_STRICT=1`, For everyone channel): "
              f"{(r.get('install_from') or {}).get('state')} in {(r.get('install_from') or {}).get('seconds')} s; "
              f"release.json {(b.get('release') or {}).get('release')} {(b.get('release') or {}).get('status')}.",
              f"- Upgrade to {r['to']}: {(r.get('upgrade') or {}).get('state')} in {(r.get('upgrade') or {}).get('seconds')} s"
