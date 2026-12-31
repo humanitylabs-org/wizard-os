@@ -229,7 +229,9 @@ Change number long-poll (wizard-ux#2332; wizard-agent-service#824; full contract
 ## Voice
 
 ### `POST /wizard/voice/transcribe`
-Raw audio body with `Content-Type: audio/(webm|ogg|mp4|wav|x-m4a|aac|x-aac|mpeg)` and optional `X-Wizard-Filename`. Language and spelling hints come from settings. `200 {"text":"remind me to water the plants","provider":"local","model":"…"}`. Errors: `415 audio_required`, `400 empty_audio`, `400` blank transcription, `502` transcriber failure. Up to 180 s.
+Raw audio body with `Content-Type: audio/(webm|ogg|mp4|wav|x-m4a|aac|x-aac|mpeg|amr|3gpp|x-caf)` and optional `X-Wizard-Filename`. Language and spelling hints come from settings. `200 {"text":"remind me to water the plants","provider":"local","model":"…"}`. Errors: `415 audio_required`, `400 empty_audio`, `400` blank transcription, `502` transcriber failure. Up to 180 s.
+
+An installed app's box side may send its own audio with its app token (`Authorization: Bearer <app token>`, wizard-messenger#977: voice notes transcribed as they arrive). Same reading and jobs (`Prefer: respond-async` → `202` + `poll`, read with the same token), but only when nobody else can read the audio (DECISIONS #118): an attested transcriber, or a model on the owner's own machines. Otherwise `409 transcriber_not_private` (`check: "voice.private_only"`) and nothing is sent; `503 transcriber_unavailable` when it is down.
 
 ### `GET /wizard/voice/status`
 `200 {"ready":true,"provider":"local","name":"Local model","model":"…","attested":false}`; `503` with `ready:false` and `name:"Voice unavailable"` when the transcriber is down. The UX derives this address from the transcribe endpoint (`…/transcribe` becomes `…/status`).
