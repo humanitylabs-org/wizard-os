@@ -109,11 +109,12 @@ class HermesLockTests(unittest.TestCase):
     def test_releases_on_each_replaced_pin_stay_valid_only_as_a_pair(self):
         # wizard-app-manager#856: For everyone runs one replaced recipe (e8ae558f), For testers another (5876502e);
         # wizard-app-manager#1235 put v0.23.3-wizard3 (63df40f0, For everyone's 0.3.727) in front of them;
-        # wizard-app-store#107 put v0.23.6-wizard1 (e66a6afc, both channels) in front of those.
+        # wizard-app-store#107 put v0.23.6-wizard1 (e66a6afc, both channels) in front of those;
+        # wizard-app-store#115 put v0.23.6-wizard2 (d347a81b, both channels) in front of those.
         rows = self.doc['previous']
         self.assertIsInstance(rows, list)
-        self.assertEqual(len(rows), 4)
-        self.assertEqual(rows[0]['agent_recipe']['commit'], 'e66a6afc5cda82770ba41ec44e1b695d2fc1bb84')
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(rows[0]['agent_recipe']['commit'], 'd347a81b706fb6855e93edbfae92ab8abefe09e3')
         lock.check_release(self.release(self.doc['hermes'], self.doc['agent_recipe']), self.doc)
         for prev in rows:
             lock.check_release(self.release(prev['hermes'], prev['agent_recipe']), self.doc)
