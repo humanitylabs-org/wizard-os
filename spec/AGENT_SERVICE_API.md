@@ -354,9 +354,28 @@ Create/edit fields: `name`, `when`, `timezone`, `agent`, optional `model`,
 or `{"once":"2026-10-22T09:00:00+07:00"}` (explicit offset/Z). Unknown fields
 are rejected. The service generates `id`, cursor/anchor and created/updated
 metadata. Defaults: enabled, `agent:main`, and the current owner
-`settings.clock.timezone` (Asia/Bangkok when unset). An explicit per-job timezone
-or `WIZARD_SCHEDULER_TIMEZONE` overrides that default. Existing jobs retain their
-stored timezone when the owner setting changes.
+`settings.clock.timezone` (Asia/Bangkok when unset). `WIZARD_SCHEDULER_TIMEZONE`
+overrides that default. A job made without `timezone`, or with `"timezone":"owner"`,
+has `followsOwner:true`: when the owner's zone changes it keeps its clock time in the
+new one from its next slot on. A job with a named zone stays in it. Jobs saved before
+this rule follow when they were in the owner's old zone.
+
+### The owner's one time zone
+
+`settings.clock.timezone` is the zone of the whole Wizard. Agents read it, and the
+main and default agents change it, with the gateway tool `wizard_time_zone`.
+`owner_clock.source` in settings.json says who set it (`owner`, or `calendar` /
+`device` when the App Manager took over an earlier choice); one set by the owner is
+never replaced. Apps read it from `/wizard/owner-clock.json`, beside their grants:
+
+```json
+{"schema": "wizard.owner-clock/1", "time_zone": "America/New_York"}
+```
+
+The App Manager writes that file for every installed app and rewrites it within half
+a minute of a change, so an app reads it on every use and needs no restart. Without
+the file an app keeps its own default. Scripts on the machine read the same file in
+the Wizard home (`~/.wizard-os/owner-clock.json`).
 
 ### Last and next run
 
