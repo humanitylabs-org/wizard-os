@@ -159,6 +159,9 @@ class DefaultAppPins(unittest.TestCase):
 
     def test_a_cut_carries_every_pin_and_still_passes_check_release(self):
         L = json.loads(json.dumps(self.L))
+        # Between a lock move and its cut, latest is still on the old recipe and the cut moves the agent too
+        # (tested above): start from the lock's recipe, so only the browser pin can move here.
+        L["default_apps"]["agent"] = {**L["default_apps"]["agent"], **rt.lock_recipe()}
         L["default_apps"]["browser"] = {"app": "browser", "repo": "oscarhenrycollins/browser",
                                         "index_version": "155.0.8059.40", "commit": "4c" + "0" * 38}
         self.assertTrue(rt.pin_moves(L))
