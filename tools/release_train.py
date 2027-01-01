@@ -495,12 +495,63 @@ def pins_doc(path: Path | None = None) -> dict:
             raise ValueError(f"{path.name}: default_apps.{slot}.commit is not a full commit")
         if not all(isinstance(r, str) and r.count("/") == 1 for r in row.get("replaces", [])):
             raise ValueError(f"{path.name}: default_apps.{slot}.replaces must list owner/repo names")
+        if row.get("follow", FOLLOW_INDEX) != FOLLOW_INDEX:
+            raise ValueError(f"{path.name}: default_apps.{slot}.follow can only be {FOLLOW_INDEX!r}")
+        if "follow" in row and not re.fullmatch(PLAIN_VERSION, row["index_version"]):
+            raise ValueError(f"{path.name}: default_apps.{slot} can't follow the index from {row['index_version']}: "
+                             "its versions must be plain numbers (1.2.3)")
     return rows
+
+
+FOLLOW_INDEX = "app-index"
+PLAIN_VERSION = r"\d+(\.\d+)+"
+
+
+@functools.lru_cache(maxsize=None)
+def index_release(app: str, repo: str) -> tuple[str, str] | None:
+    """(version, commit) the App Index serves for a followed app, or None when it gives no usable answer: that app then
+    stays where it is and the cut goes on. Asked once per run, so the plan and the cut agree."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import check_release
+    try:
+        hit = check_release.index_app(app) or {}
+    except (OSError, ValueError) as e:
+        say(f"{app}: App Index unreachable, its pin stays ({str(e)[:80]})")
+        return None
+    version, commit = str(hit.get("version") or ""), str((hit.get("install") or {}).get("commit") or "")
+    if hit.get("repo") != repo or not re.fullmatch(PLAIN_VERSION, version) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        say(f"{app}: the App Index lists {hit.get('repo')} {version or 'no version'} @{commit[:12] or 'no commit'}, "
+            f"not a release of {repo}; its pin stays")
+        return None
+    return version, commit
+
+
+def current_pins(L: dict) -> dict:
+    """The rows a cut after release `L` carries. A plain row is copied as it is. A row with `"follow": "app-index"`
+    (wizard-os#1987) is the newest of three: the release's own row, the file's row and what the App Index serves, so a
+    followed app never moves back and an index that is down never stops a cut."""
+    pins = {}
+    for slot, row in pins_doc().items():
+        if "follow" in row:
+            row = {k: v for k, v in row.items() if k != "follow"}
+            have = (L.get("default_apps") or {}).get(slot) or {}
+            served = index_release(row["app"], row["repo"])
+            if served and _key(served[0]) > _key(row["index_version"]):
+                row.update(index_version=served[0], commit=served[1],
+                           note=f"{row['repo']} {served[0]}, the newest release in the App Index at this cut "
+                                "(followed, wizard-os#1987).")
+            if all(have.get(k) == row[k] for k in ("app", "repo")) and \
+                    _key(str(have.get("index_version"))) >= _key(row["index_version"]):
+                row = have
+        pins[slot] = row
+    return pins
 
 
 def pin_moves(L: dict, pins: dict | None = None) -> list[str]:
     """What a cut must move to follow releases/default-app-pins.json; a pin move alone is a reason to cut."""
-    pins, out = pins_doc() if pins is None else pins, []
+    pins, out = current_pins(L) if pins is None else pins, []
     for slot, row in pins.items():
         have = (L.get("default_apps") or {}).get(slot) or {}
         if any(have.get(k) != row.get(k) for k in (*PIN_ROW_KEYS, "replaces")):
@@ -550,7 +601,7 @@ def candidate_json(L: dict, version: str, moves: dict, stable: str, notes: list[
         d["hermes"] = json.loads(json.dumps(lock["hermes"]))
     if isinstance(agent, dict) and agent.get("app") == recipe["app"] and agent.get("commit") != recipe["commit"]:
         agent.update(repo=recipe["repo"], commit=recipe["commit"], index_version=recipe["index_version"])
-    pins = pins_doc()
+    pins = current_pins(d)
     names += pin_moves(d, pins)
     for slot, row in pins.items():
         d.setdefault("default_apps", {})[slot] = json.loads(json.dumps(row))

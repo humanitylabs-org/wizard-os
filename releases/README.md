@@ -217,6 +217,12 @@ GitHub move) lists the old one in `"replaces"`, so App Manager boxes that instal
 update (wizard-app-manager#1785). Stock Runtipi boxes follow the store generated from latest. `shell`,
 `agent-service` and `agent` are refused here: they move with their component or `releases/hermes-lock.json`.
 
+A row with `"follow": "app-index"` (Claude and ChatGPT, wizard-os#1987) needs no PR per release: each cut takes the
+newest version the App Index serves for that app from that repo, so a released fix reaches boxes with the next cut.
+The version in the file is only the lowest one. A followed app never moves back, and when the index can't be read it
+stays where it is and the cut goes on. To hold one on a version, or take it back to an older one, remove `follow` and
+name that version and commit: a plain row is copied exactly.
+
 ## Channels: latest and stable
 
 DECISIONS #75 (James, 21 Oct 2026), default amended by #121 (James, 20 Dec 2026). Two
