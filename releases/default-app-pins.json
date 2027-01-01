@@ -50,6 +50,14 @@
       "commit": "54e9881fb5541c75bc64c64a299aa1c5695b2971",
       "follow": "app-index",
       "note": "humanitylabs-org/wizard-voice-service 0.2.2-rc1.app17, update from the old pin tried on a box (wizard-os#2010)."
+    },
+    "connection-router": {
+      "app": "wizard-connection-router",
+      "repo": "humanitylabs-org/wizard-connection-router",
+      "index_version": "0.1.14",
+      "commit": "209dd556ea75bcdb26ad17a8af83ae9e78ea3473",
+      "follow": "app-index",
+      "note": "humanitylabs-org/wizard-connection-router 0.1.14, update from the old pin tried on a box (wizard-os#2021)."
     }
   }
 }

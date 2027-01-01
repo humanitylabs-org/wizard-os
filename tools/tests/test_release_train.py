@@ -223,6 +223,16 @@ class DefaultAppPins(unittest.TestCase):
             self.serve(slot, self.pins[slot]["index_version"], self.pins[slot]["commit"])
         self.assertEqual(rt.pin_moves(C), [])                                            # never back from the newest
 
+    def test_a_cut_moves_connection_router(self):
+        """wizard-os#2021: every cut copied 0.1.4 forward while the app was at 0.1.14."""
+        L = rt.candidate_json(self.L, "9.9.9", {}, "0.0.1", [])
+        L["default_apps"]["connection-router"] = {"app": "wizard-connection-router", "index_version": "0.1.4",
+                                                  "repo": "humanitylabs-org/wizard-connection-router", "commit": "f4" * 20}
+        self.assertEqual(rt.pin_moves(L), [f"connection-router 0.1.4 -> {self.pins['connection-router']['index_version']}"])
+        self.serve("connection-router", "0.1.100", "ab" * 20)
+        row = rt.candidate_json(L, "9.9.10", {}, "0.0.1", [])["default_apps"]["connection-router"]
+        self.assertEqual((row["index_version"], row["commit"]), ("0.1.100", "ab" * 20))
+
     def test_app_versions_sort_by_age(self):
         ages = ["0.2.2-rc1", "0.2.2-rc1.app2", "0.2.2-rc1.app17", "0.2.2-rc2", "0.2.2", "0.2.10", "2.29.0",
                 "2.29.0-wizard9", "2.29.0-wizard44", "2.29.0-wizard100", "2.30.0-wizard1"]

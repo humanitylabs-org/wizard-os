@@ -373,9 +373,10 @@ def workflow_paths(repo: str, ref: str, workflow: str) -> tuple[list[str] | None
 
 
 def index_app(app_id: str) -> dict | None:
-    """What the live App Index serves for one app id (None: not listed). Raises OSError/ValueError when unreachable."""
+    """What the live App Index serves for one app id (None: not listed). Raises OSError/ValueError when unreachable.
+    Asks by exact id: the word search (`q=`) doesn't read ids, so it never found wizard-connection-router (#2021)."""
     r = json.load(urllib.request.urlopen(urllib.request.Request(
-        f"https://apps.aiwizards.com/v1/search?q={app_id}", headers={"User-Agent": "check_release"}), timeout=20))
+        f"https://apps.aiwizards.com/v1/search?id={app_id}", headers={"User-Agent": "check_release"}), timeout=20))
     return next((a for a in r.get("apps", []) if a.get("id") == app_id), None)
 
 
