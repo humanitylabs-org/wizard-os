@@ -6,7 +6,9 @@
       "repo": "humanitylabs-org/browser",
       "index_version": "155.0.8059.46",
       "commit": "3a347778eee247833b0519a324475707ccb369c6",
-      "replaces": ["oscarhenrycollins/browser"],
+      "replaces": [
+        "oscarhenrycollins/browser"
+      ],
       "note": "humanitylabs-org/browser main 3a347778: owner sign-in handoff (/consumer/v1/handoff) and internal_port 9222, so apps' grants files carry the Browser address (Refs humanitylabs-org/wizard-social#11). Replaces the old store Browser oscarhenrycollins/browser 155.0.8059.40 (wizard-os#1819)."
     },
     "ai-connection": {
@@ -24,6 +26,30 @@
       "commit": "c06f229231ac21b9e9c3397e312536d2d76dae79",
       "follow": "app-index",
       "note": "humanitylabs-org/claude-connection 0.2.33, update from the old pin tried on a box (wizard-os#1987)."
+    },
+    "secrets": {
+      "app": "secret-drop",
+      "repo": "humanitylabs-org/secret-drop",
+      "index_version": "0.1.2",
+      "commit": "3f8ef1104875074a1283a270009d840b7d1c6bcc",
+      "follow": "app-index",
+      "note": "humanitylabs-org/secret-drop 0.1.2, update from the old pin tried on a box (wizard-os#2010)."
+    },
+    "notifications": {
+      "app": "notifications",
+      "repo": "humanitylabs-org/notifications",
+      "index_version": "2.29.0-wizard44",
+      "commit": "16b1a19bde5cd01f81fe517c17bb6409abaf2131",
+      "follow": "app-index",
+      "note": "humanitylabs-org/notifications 2.29.0-wizard44, update from the old pin tried on a box (wizard-os#2010)."
+    },
+    "voice": {
+      "app": "wizard-voice-service",
+      "repo": "humanitylabs-org/wizard-voice-service",
+      "index_version": "0.2.2-rc1.app17",
+      "commit": "54e9881fb5541c75bc64c64a299aa1c5695b2971",
+      "follow": "app-index",
+      "note": "humanitylabs-org/wizard-voice-service 0.2.2-rc1.app17, update from the old pin tried on a box (wizard-os#2010)."
     }
   }
 }

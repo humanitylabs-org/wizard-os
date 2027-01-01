@@ -204,6 +204,30 @@ class DefaultAppPins(unittest.TestCase):
         with mock.patch("check_release.index_app", side_effect=OSError("down")):
             self.assertEqual(rt.current_pins(L)["claude-subscription"]["index_version"], floor["claude-subscription"])
 
+    def test_a_cut_moves_notifications_voice_and_secret_drop_by_the_numbers_in_their_suffix(self):
+        """wizard-os#2010: compared as text, wizard100 is older than wizard44 and app2 newer than app17."""
+        L = rt.candidate_json(self.L, "9.9.9", {}, "0.0.1", [])
+        old = {"notifications": "2.29.0-wizard29", "voice": "0.2.2-rc1.app1", "secrets": "0.1.1"}
+        for slot, version in old.items():
+            L["default_apps"][slot].update(index_version=version, commit="dd" * 20)
+        newest = {"notifications": "2.29.0-wizard100", "voice": "0.2.2-rc1.app200", "secrets": "0.1.10"}
+        for served, want in (({}, {s: self.pins[s]["index_version"] for s in old}),      # index lists nothing
+                             (old, {s: self.pins[s]["index_version"] for s in old}),     # index is behind
+                             (newest, newest)):
+            for slot, version in served.items():
+                self.serve(slot, version, "ab" * 20)
+            C = rt.candidate_json(L, "9.9.10", {}, "0.0.1", [])
+            self.assertEqual({s: C["default_apps"][s]["index_version"] for s in old}, want)
+            self.assertEqual(rt.pin_moves(C), [])
+        for slot in old:
+            self.serve(slot, self.pins[slot]["index_version"], self.pins[slot]["commit"])
+        self.assertEqual(rt.pin_moves(C), [])                                            # never back from the newest
+
+    def test_app_versions_sort_by_age(self):
+        ages = ["0.2.2-rc1", "0.2.2-rc1.app2", "0.2.2-rc1.app17", "0.2.2-rc2", "0.2.2", "0.2.10", "2.29.0",
+                "2.29.0-wizard9", "2.29.0-wizard44", "2.29.0-wizard100", "2.30.0-wizard1"]
+        self.assertEqual(sorted(reversed(ages), key=rt._app_key), ages)
+
     def test_without_follow_a_row_holds_its_exact_version(self):
         row = {k: v for k, v in self.pins["claude-subscription"].items() if k != "follow"}
         row.update(index_version="0.2.30", commit="7b" * 20)
@@ -254,7 +278,7 @@ class DefaultAppPins(unittest.TestCase):
                         {"browser": {k: v for k, v in row.items() if k != "repo"}},
                         {"browser": {**row, "replaces": ["oscarhenrycollins"]}},
                         {"browser": {**row, "follow": "main"}},
-                        {"browser": {**row, "index_version": "1.0-rc1", "follow": "app-index"}}):
+                        {"browser": {**row, "index_version": "nightly-7", "follow": "app-index"}}):
                 p.write_text(json.dumps({"default_apps": bad}))
                 with self.assertRaises(ValueError):
                     rt.pins_doc(p)
