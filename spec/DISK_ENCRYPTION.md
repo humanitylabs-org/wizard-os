@@ -66,7 +66,7 @@ A restart confirms the new seal. Losing both the chip state (new motherboard, cl
 
 Boot security packages are `shim-signed` and the firmware version (DMI BIOS version); a kernel signed by anything other than Debian's key also counts.
 
-It never reads key material. Settings, Security shows one plain line from it:
+It never reads key material. Home, Resources, Health shows one row per disk of the box from the same check: encrypted and how it unlocks (security chip, key file or passphrase), partly encrypted, or not encrypted. For an unencrypted system disk the row names the fix (back up, reinstall from the newest install disk, restore); Wizard never changes an existing disk by itself. Settings, Security shows one plain line:
 
 | State | Line |
 |---|---|
@@ -102,7 +102,9 @@ If sealing or its test fails, the box keeps the temporary unlock and shows no re
 
 Wiping the temporary slot does not change the volume key. Anyone who copied the LUKS header and the first initramfs before step 2 finished can open the volume at any later time, including data written afterwards. This matters if someone else had the box between install and the first successful seal (a box installed for someone and shipped to them, or a box whose seal kept failing): run first-run setup before it leaves the installer's hands, or re-encrypt to a new volume key (`cryptsetup reencrypt`), which is the only complete fix. After the rebuild, `/boot` is trimmed so old initramfs images do not linger in free blocks.
 
-**No TPM 2.0 found:** install unencrypted and record `not encrypted: no security chip`. Never require a password at every boot as the fallback.
+**No TPM 2.0 found:** the installer says the disk can't be encrypted and how to turn the chip on in the firmware settings, and asks whether to go on without encryption (default No: nothing is changed). After a Yes it installs unencrypted and records `not encrypted: no security chip`. Never require a password at every boot as the fallback.
+
+**Released by the build.** wizard-os-iso's `installer` workflow installs each changed ISO in a VM with a security chip and releases that same ISO from `main`, so what people download is what is merged. Releases before 0.3 do not encrypt.
 
 ### Linux alongside an existing OS, and boxes installed before this decision
 
