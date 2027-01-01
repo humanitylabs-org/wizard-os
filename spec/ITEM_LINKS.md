@@ -29,7 +29,8 @@ different path or `?query` reloads the app, which stops what is playing and can 
 - The answer carries the link in a field named **`link`** on the item itself: in lists, in single reads, and in the
   answer to a create or a change. Something the owner can't open (deleted, archived) has no `link`.
 - When an item already has a `link` that means something else (the source of a suggested
-  task, the publisher's page of a podcast), the field is **`item_link`**.
+  task, the web page of a
+  calendar event or a podcast), the field is **`item_link`**.
 - The tool's description and the app's skill say what it opens, and that the agent gives it to the owner as a Markdown
   link, copied exactly.
 - The link only opens the item. It never sends, approves, deletes or changes anything.
@@ -37,7 +38,8 @@ different path or `?query` reloads the app, which stops what is playing and can 
 ## In the app's page
 
 1. Read the fragment after the first load is done, and again on `hashchange`. The shell may deliver it while the page is
-   still loading: an item that is not loaded yet is not "gone".
+   still loading: an item that is not loaded yet is not "gone", and neither is one that a saved or stale answer misses.
+   When two links come quickly, the last one wins.
 2. Take the fragment off the address with `history.replaceState`, so a reload or Back never opens the item again. (An app
    whose own pages live in the fragment keeps it.)
 3. Open exactly that item, also when a filter, a search or a folded group hides it.
@@ -52,7 +54,7 @@ Back leads from the item to the app's own list, as if he had tapped it there.
 |---|---|---|
 | Feedback | a report or request | `#item=<id>` |
 | Mail | a draft, a message, a folder | `#draft=…`, `#msg=…`, `#folder=…` (behind Mail's switch `agent-links`, [wizard-mail#93](https://github.com/humanitylabs-org/wizard-mail/issues/93)) |
-| Calendar | an event | `#event=<id>&day=<date>` |
+| Calendar | an event (`item_link`) | `#event=<id>&day=<date>` |
 | Notes | a note | `#note=<path>` |
 | Tasks | a task, a suggestion (`item_link`) | `#task=<id>`, `#suggestion=<id>` |
 | Contacts | a person | `#contact=<id>` |
