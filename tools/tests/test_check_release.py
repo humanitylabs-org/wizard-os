@@ -78,6 +78,26 @@ SEPTEMBER_PIN = {
 }
 
 
+class IndexLookup(unittest.TestCase):
+    def test_an_app_is_asked_for_by_its_exact_id(self):
+        """#2021: the index's word search reads names and summaries, not ids, so an app listed as "Connection Router"
+        was reported as not in the index."""
+        import io
+        from unittest import mock
+        from urllib.parse import parse_qs, urlsplit
+        sys.path.insert(0, str(HERE.parent))
+        import check_release
+        listed = {"id": "wizard-connection-router", "name": "Connection Router", "version": "0.1.14"}
+
+        def index(req, timeout=None):
+            q = parse_qs(urlsplit(req.full_url).query)
+            hit = q.get("id") == [listed["id"]] or "q" in q and q["q"][0].lower() in listed["name"].lower()
+            return io.BytesIO(json.dumps({"apps": [listed] if hit else []}).encode())
+        with mock.patch("urllib.request.urlopen", side_effect=index):
+            self.assertEqual(check_release.index_app("wizard-connection-router"), listed)
+            self.assertIsNone(check_release.index_app("connection"))
+
+
 class HermesPin(unittest.TestCase):
     """DECISIONS #74 / docs/HERMES_STABLE.md: every snapshot from 0.3.23 names one upstream Hermes release."""
 
