@@ -497,14 +497,25 @@ def pins_doc(path: Path | None = None) -> dict:
             raise ValueError(f"{path.name}: default_apps.{slot}.replaces must list owner/repo names")
         if row.get("follow", FOLLOW_INDEX) != FOLLOW_INDEX:
             raise ValueError(f"{path.name}: default_apps.{slot}.follow can only be {FOLLOW_INDEX!r}")
-        if "follow" in row and not re.fullmatch(PLAIN_VERSION, row["index_version"]):
+        if "follow" in row and not re.fullmatch(APP_VERSION, row["index_version"]):
             raise ValueError(f"{path.name}: default_apps.{slot} can't follow the index from {row['index_version']}: "
-                             "its versions must be plain numbers (1.2.3)")
+                             "its versions must start with plain numbers (1.2.3, 1.2.3-wizard4, 1.2.3-rc1.app4)")
     return rows
 
 
 FOLLOW_INDEX = "app-index"
-PLAIN_VERSION = r"\d+(\.\d+)+"
+APP_VERSION = r"\d+(\.\d+)+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?"
+PRE_RELEASE = {"alpha", "beta", "candidate", "dev", "pre", "preview", "rc"}
+
+
+def _app_key(v: str) -> tuple:
+    """Sorts one app's versions by age. Numbers inside a suffix count as numbers (wizard9 < wizard44 < wizard100, and
+    rc1.app2 < rc1.app17); `_key` compares those as text. A suffix is a repackaging of that version (2.29.0-wizard44
+    comes after 2.29.0) unless it starts with a pre-release word (1.0-rc1 comes before 1.0)."""
+    base, _, suffix = v.partition("-")
+    parts = re.findall(r"\d+|[a-z]+", suffix.lower())
+    rank = 1 if not parts else 0 if parts[0] in PRE_RELEASE else 2
+    return tuple(map(int, base.split("."))), rank, tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in parts)
 
 
 @functools.lru_cache(maxsize=None)
@@ -521,7 +532,7 @@ def index_release(app: str, repo: str) -> tuple[str, str] | None:
         say(f"{app}: App Index unreachable, its pin stays ({str(e)[:80]})")
         return None
     version, commit = str(hit.get("version") or ""), str((hit.get("install") or {}).get("commit") or "")
-    if hit.get("repo") != repo or not re.fullmatch(PLAIN_VERSION, version) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+    if hit.get("repo") != repo or not re.fullmatch(APP_VERSION, version) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         say(f"{app}: the App Index lists {hit.get('repo')} {version or 'no version'} @{commit[:12] or 'no commit'}, "
             f"not a release of {repo}; its pin stays")
         return None
@@ -538,12 +549,13 @@ def current_pins(L: dict) -> dict:
             row = {k: v for k, v in row.items() if k != "follow"}
             have = (L.get("default_apps") or {}).get(slot) or {}
             served = index_release(row["app"], row["repo"])
-            if served and _key(served[0]) > _key(row["index_version"]):
+            if served and _app_key(served[0]) > _app_key(row["index_version"]):
                 row.update(index_version=served[0], commit=served[1],
                            note=f"{row['repo']} {served[0]}, the newest release in the App Index at this cut "
                                 "(followed, wizard-os#1987).")
-            if all(have.get(k) == row[k] for k in ("app", "repo")) and \
-                    _key(str(have.get("index_version"))) >= _key(row["index_version"]):
+            had = str(have.get("index_version"))
+            if all(have.get(k) == row[k] for k in ("app", "repo")) and re.fullmatch(APP_VERSION, had) and \
+                    _app_key(had) >= _app_key(row["index_version"]):
                 row = have
         pins[slot] = row
     return pins
