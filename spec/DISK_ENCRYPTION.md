@@ -127,6 +127,15 @@ No chip to seal to, and the provider controls the disk (a provider's virtual TPM
 
 FileVault is the boundary. Wizard checks encryption (FileVault, or APFS volume encryption on an external drive) on the volume that actually holds the VM image, its rollback copies and the shared folder, and says plainly when it is off. No separate guest encryption in this round.
 
+## Data drives
+
+An extra drive with the owner's data (a USB drive with his photo library) is encrypted only after his yes; an unencrypted one is named in Health with the command that does it. Nothing changes a drive by itself. Code and details: wizard-app-manager `docs/DRIVE_ENCRYPTION.md`.
+
+- `wam disk drive encrypt <drive>` encrypts an ext4 drive in place: some minutes away (apps that use it stop and start again), then encrypted while in use, going on after a restart. `wam disk drive setup <drive> <folder>` erases a drive and sets it up encrypted.
+- LUKS2, aes-xts, 512-bit key. A root-only key file on the system disk opens it at every start (`luks,nofail`), so no chip is asked. On a box whose system disk is not encrypted that protects only a drive taken without the box, and the command says so.
+- One recovery key per drive, shown once in the owner's terminal and typed back before anything changes. While a drive is being encrypted in place the key file holds that same key, because LUKS2 takes no second key until it is done; then the box gets a key of its own and the recovery key is on no disk.
+- The exFAT photo copies of wizard-os#1949 stay unencrypted: they are made to open on a Mac.
+
 ## Later, optional
 
 - **Network-check unlock** (the box also needs the owner's network or phone to unlock): off by default, owner opt-in, after the chip-only standard is shipped.
