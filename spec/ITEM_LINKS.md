@@ -28,7 +28,8 @@ different path or `?query` reloads the app, which stops what is playing and can 
 
 - The answer carries the link in a field named **`link`** on the item itself: in lists, in single reads, and in the
   answer to a create or a change. Something the owner can't open (deleted, archived) has no `link`.
-- When an item already has a `link` that means something else (the source of a suggested task), the field is **`item_link`**.
+- When an item already has a `link` that means something else (the source of a suggested
+  task, the publisher's page of a podcast), the field is **`item_link`**.
 - The tool's description and the app's skill say what it opens, and that the agent gives it to the owner as a Markdown
   link, copied exactly.
 - The link only opens the item. It never sends, approves, deletes or changes anything.
@@ -53,14 +54,14 @@ Back leads from the item to the app's own list, as if he had tapped it there.
 | Mail | a draft, a message, a folder | `#draft=…`, `#msg=…`, `#folder=…` (behind Mail's switch `agent-links`, [wizard-mail#93](https://github.com/humanitylabs-org/wizard-mail/issues/93)) |
 | Calendar | an event | `#event=<id>&day=<date>` |
 | Notes | a note | `#note=<path>` |
-| Tasks | a task, a suggestion | `#task=<id>`, `#suggestion=<id>` |
+| Tasks | a task, a suggestion (`item_link`) | `#task=<id>`, `#suggestion=<id>` |
 | Contacts | a person | `#contact=<id>` |
 | Messages | a chat, with its waiting draft | `#chat=<id>` |
 | Recorder | a recording | `#/m/<id>` |
 | Files | a file or folder | `files/<path>` |
 | Movies | a title | `#movie=<id>` |
 | Music | a playlist | `#playlist=<id>` |
-| Podcasts | an episode, a show | `#episode=<id>`, `#show=<id>` |
+| Podcasts | an episode, a show (`item_link`) | `#episode=<id>`, `#show=<id>` |
 | Wisdom | a chapter | `#/read/<id>` |
 | Social | a post | `?post=<url>` |
 | Finances | a transaction | `#tx=<source>:<id>` |
