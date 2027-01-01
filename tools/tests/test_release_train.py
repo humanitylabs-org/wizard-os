@@ -150,6 +150,66 @@ class DefaultAppPins(unittest.TestCase):
         latest = (ROOT / "releases" / "latest").read_text().strip()
         self.L = json.loads((ROOT / "releases" / f"{latest}.json").read_text())
         self.pins = rt.pins_doc()
+        self.served = {}                       # app id -> what the App Index answers; empty: lists nothing
+        rt.index_release.cache_clear()
+        self.addCleanup(rt.index_release.cache_clear)
+        p = mock.patch("check_release.index_app", side_effect=lambda app: self.served.get(app))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def serve(self, slot, version, commit, repo=None):
+        row = self.pins[slot]
+        rt.index_release.cache_clear()
+        self.served[row["app"]] = {"id": row["app"], "repo": repo or row["repo"], "version": version,
+                                   "install": {"commit": commit}}
+
+    def old_connections(self):
+        """A release as boxes had it: Claude 0.2.24 and ChatGPT 0.2.23 (wizard-os#1987)."""
+        L = rt.candidate_json(self.L, "9.9.9", {}, "0.0.1", [])
+        L["default_apps"]["claude-subscription"].update(index_version="0.2.24", commit="dd" * 20)
+        L["default_apps"]["ai-connection"].update(index_version="0.2.23", commit="84" * 20)
+        return L
+
+    def test_a_cut_moves_claude_and_chatgpt_to_what_the_index_serves(self):
+        self.serve("claude-subscription", "0.2.100", "ab" * 20)
+        self.serve("ai-connection", "0.3.0", "cd" * 20)
+        L = self.old_connections()
+        self.assertEqual(sorted(rt.pin_moves(L)),
+                         ["ai-connection 0.2.23 -> 0.3.0", "claude-subscription 0.2.24 -> 0.2.100"])
+        C = rt.candidate_json(L, "9.9.10", {}, "0.0.1", [])
+        for slot, version, commit in (("claude-subscription", "0.2.100", "ab" * 20), ("ai-connection", "0.3.0", "cd" * 20)):
+            row = C["default_apps"][slot]
+            self.assertEqual((row["index_version"], row["commit"]), (version, commit))
+            self.assertIn(version, row["note"])
+            self.assertNotIn("follow", row)    # the train's own word; boxes read the row
+        self.assertEqual(rt.pin_moves(C), [])
+
+    def test_an_unusable_index_answer_neither_stops_a_cut_nor_moves_an_app_back(self):
+        L = self.old_connections()
+        floor = {s: self.pins[s]["index_version"] for s in ("claude-subscription", "ai-connection")}
+        newer = json.loads(json.dumps(L))
+        newer["default_apps"]["claude-subscription"].update(index_version="9.0.0", commit="ef" * 20)
+        cases = {"lists nothing": lambda: self.served.clear(),
+                 "older": lambda: self.serve("claude-subscription", "0.2.1", "ab" * 20),
+                 "another repo": lambda: self.serve("claude-subscription", "99.0.0", "ab" * 20, repo="someone/else"),
+                 "short commit": lambda: self.serve("claude-subscription", "99.0.0", "abcdef1")}
+        for name, answer in cases.items():
+            with self.subTest(name):
+                answer()
+                got = rt.current_pins(L)
+                self.assertEqual({s: got[s]["index_version"] for s in floor}, floor)
+                self.assertEqual(rt.current_pins(newer)["claude-subscription"],
+                                 newer["default_apps"]["claude-subscription"])
+        rt.index_release.cache_clear()
+        with mock.patch("check_release.index_app", side_effect=OSError("down")):
+            self.assertEqual(rt.current_pins(L)["claude-subscription"]["index_version"], floor["claude-subscription"])
+
+    def test_without_follow_a_row_holds_its_exact_version(self):
+        row = {k: v for k, v in self.pins["claude-subscription"].items() if k != "follow"}
+        row.update(index_version="0.2.30", commit="7b" * 20)
+        self.serve("claude-subscription", "0.2.100", "ab" * 20)
+        with mock.patch.object(rt, "pins_doc", return_value={"claude-subscription": row}):
+            self.assertEqual(rt.current_pins(self.L), {"claude-subscription": row})
 
     def test_the_pins_file_moves_browser_to_the_handoff_repo(self):
         row = self.pins["browser"]
@@ -166,8 +226,9 @@ class DefaultAppPins(unittest.TestCase):
                                         "index_version": "155.0.8059.40", "commit": "4c" + "0" * 38}
         self.assertTrue(rt.pin_moves(L))
         C = rt.candidate_json(L, "9.9.9", {}, "0.0.1", ["default app pins moved (releases/default-app-pins.json)"])
-        for slot, row in self.pins.items():
+        for slot, row in rt.current_pins(L).items():
             self.assertEqual(C["default_apps"][slot], row)
+        self.assertEqual(C["default_apps"]["browser"], self.pins["browser"])
         self.assertIn("browser 155.0.8059.40 -> 155.0.8059.46", C["name"])
         self.assertEqual(rt.pin_moves(C), [])
         for slot in ("shell", "agent-service", "agent", "files"):
@@ -191,7 +252,9 @@ class DefaultAppPins(unittest.TestCase):
             row = dict(self.pins["browser"])
             for bad in ({"agent": row}, {"browser": {**row, "commit": "3a34777"}},
                         {"browser": {k: v for k, v in row.items() if k != "repo"}},
-                        {"browser": {**row, "replaces": ["oscarhenrycollins"]}}):
+                        {"browser": {**row, "replaces": ["oscarhenrycollins"]}},
+                        {"browser": {**row, "follow": "main"}},
+                        {"browser": {**row, "index_version": "1.0-rc1", "follow": "app-index"}}):
                 p.write_text(json.dumps({"default_apps": bad}))
                 with self.assertRaises(ValueError):
                     rt.pins_doc(p)

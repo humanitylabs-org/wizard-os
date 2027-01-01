@@ -1,5 +1,5 @@
 {
-  "about": "Default app rows the release train copies into every cut (tools/release_train.py pins_doc, wizard-os#1819). Change a row here by PR; the next For testers cut carries it. shell, agent-service and agent are not listed: they move with their component or releases/hermes-lock.json.",
+  "about": "Default app rows the release train copies into every cut (tools/release_train.py pins_doc, wizard-os#1819). Change a row here by PR; the next For testers cut carries it. A row with \"follow\": \"app-index\" moves by itself to each newer release the App Index serves (wizard-os#1987); its version here is only the lowest one. To hold such an app on one version, remove \"follow\". shell, agent-service and agent are not listed: they move with their component or releases/hermes-lock.json.",
   "default_apps": {
     "browser": {
       "app": "browser",
@@ -8,6 +8,22 @@
       "commit": "3a347778eee247833b0519a324475707ccb369c6",
       "replaces": ["oscarhenrycollins/browser"],
       "note": "humanitylabs-org/browser main 3a347778: owner sign-in handoff (/consumer/v1/handoff) and internal_port 9222, so apps' grants files carry the Browser address (Refs humanitylabs-org/wizard-social#11). Replaces the old store Browser oscarhenrycollins/browser 155.0.8059.40 (wizard-os#1819)."
+    },
+    "ai-connection": {
+      "app": "wizard-chatgpt",
+      "repo": "humanitylabs-org/chatgpt-connection",
+      "index_version": "0.2.28",
+      "commit": "ec4aff0e77a14f5be4d3520758e03166824139dd",
+      "follow": "app-index",
+      "note": "humanitylabs-org/chatgpt-connection 0.2.28, update from the old pin tried on a box (wizard-os#1987)."
+    },
+    "claude-subscription": {
+      "app": "wizard-claude",
+      "repo": "humanitylabs-org/claude-connection",
+      "index_version": "0.2.33",
+      "commit": "c06f229231ac21b9e9c3397e312536d2d76dae79",
+      "follow": "app-index",
+      "note": "humanitylabs-org/claude-connection 0.2.33, update from the old pin tried on a box (wizard-os#1987)."
     }
   }
 }

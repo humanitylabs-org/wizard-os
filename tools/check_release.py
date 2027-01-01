@@ -372,6 +372,13 @@ def workflow_paths(repo: str, ref: str, workflow: str) -> tuple[list[str] | None
     return sorted(set(found)), ""
 
 
+def index_app(app_id: str) -> dict | None:
+    """What the live App Index serves for one app id (None: not listed). Raises OSError/ValueError when unreachable."""
+    r = json.load(urllib.request.urlopen(urllib.request.Request(
+        f"https://apps.aiwizards.com/v1/search?q={app_id}", headers={"User-Agent": "check_release"}), timeout=20))
+    return next((a for a in r.get("apps", []) if a.get("id") == app_id), None)
+
+
 def index_drift(defaults: dict) -> list[str]:
     """Default apps whose version in the live index differs from the release (the installer takes the index's)."""
     out = []
@@ -379,12 +386,10 @@ def index_drift(defaults: dict) -> list[str]:
         if not d:
             continue
         try:
-            r = json.load(urllib.request.urlopen(urllib.request.Request(
-                f"https://apps.aiwizards.com/v1/search?q={d['app']}", headers={"User-Agent": "check_release"}), timeout=20))
+            hit = index_app(d["app"])
         except (OSError, ValueError) as e:
             out.append(f"{slot}: index unreachable ({str(e)[:80]})")
             continue
-        hit = next((a for a in r.get("apps", []) if a.get("id") == d["app"]), None)
         if not hit:
             out.append(f"{slot}: {d['app']} not in the index")
         elif str(hit.get("version")) != str(d.get("index_version")) or (
