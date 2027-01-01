@@ -15,7 +15,7 @@ This repo is the shared map of WizardOS: architecture, decisions, contracts (`sp
 3. Building an app?
    - Copy `wizard-app-manager/templates/hello-wizard`.
    - Keep `wizard.md` passing `tools/check_wizard_md.py`.
-   - Ship an MCP endpoint and a skill.
+   - Ship an MCP endpoint and a skill. A tool that makes or returns an item also returns a `link` that opens that exact item ([`spec/ITEM_LINKS.md`](spec/ITEM_LINKS.md)).
    - Give the app a sigil icon: see `style/ICONS.md`, claim a glyph and hue in `style/sigils/palette.py`, and export it with `make_icon.py`.
    - Tag the repo `wizard-app`.
 4. The agent harness (Hermes) stays unmodified. Runtipi is a thin fork owned by the App Manager (DECISIONS #32). Wizard behaviour goes in the Agent Service, the App Manager, the UX, or an app.
