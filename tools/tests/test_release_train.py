@@ -1534,10 +1534,26 @@ class MacDiskGate(unittest.TestCase):
             self.assertIn("WARNING: could not tell", steps[-1])
             self.assertIn("-f wizardos=0.3.781", steps[-1])
 
+    def test_a_public_testers_cut_tells_the_stock_store_and_never_fails_on_it(self):
+        steps = []
+        with mock.patch.object(rt, "sh", return_value="") as sh:
+            rt.notify_stock_store("0.3.781", steps.append)
+        cmd = sh.call_args[0][0]
+        self.assertEqual(cmd[:4], ["gh", "api", "-X", "POST"])
+        self.assertIn("repos/humanitylabs-org/wizard-app-store/dispatches", cmd)
+        self.assertIn("event_type=wizardos-testers-cut", cmd)
+        self.assertIn("client_payload[release]=0.3.781", cmd)
+        for err in (rt.Stop("HTTP 403"), OSError("network down")):
+            with mock.patch.object(rt, "sh", side_effect=err):
+                rt.notify_stock_store("0.3.781", steps.append)   # never raises
+            self.assertIn("WARNING: could not tell", steps[-1])
+
     def test_run_notifies_once_the_cut_is_public_and_never_on_a_dry_run(self):
         src = (ROOT / "tools" / "release_train.py").read_text()
         head, tail = src.split('wait_public(f"{V}.json", sha(rel_json))', 1)
-        self.assertTrue(tail.lstrip().startswith("notify_mac_testers_cut(V, step)"))
+        # The stock store first: the disk build waits until it carries the cut.
+        self.assertEqual([l.strip() for l in tail.splitlines()[1:3]],
+                         ["notify_stock_store(V, step)", "notify_mac_testers_cut(V, step)"])
         # Inside the cut's `if not dry:` block, after the cut and its mirror merged.
         block = head.rsplit("        if not dry:\n", 1)[1]
         self.assertIn('rep["cut_pr"] = open_and_merge(', block)
