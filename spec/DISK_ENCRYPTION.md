@@ -66,7 +66,7 @@ A restart confirms the new seal. Losing both the chip state (new motherboard, cl
 
 Boot security packages are `shim-signed` and the firmware version (DMI BIOS version); a kernel signed by anything other than Debian's key also counts.
 
-It never reads key material. Home, Resources, Health shows one row per disk of the box from the same check: encrypted and how it unlocks (security chip, key file or passphrase), partly encrypted, or not encrypted. For an unencrypted system disk the row names the fix (back up, reinstall from the newest install disk, restore); Wizard never changes an existing disk by itself. Settings, Security shows one plain line:
+It never reads key material. Home, Resources, Health shows one row per disk of the box from the same check: encrypted and how it unlocks (security chip, key file or passphrase), partly encrypted, or not encrypted. For an unencrypted system disk the row names the fix (back up, reinstall from the newest install disk, restore); Wizard never changes an existing disk by itself. Settings, Network & security shows one plain line for the system disk, and after it each data drive with how it unlocks ("Data drive Samsung T7: encrypted, unlocks with a key file on the system disk"), one that is not encrypted first:
 
 | State | Line |
 |---|---|
