@@ -1255,6 +1255,11 @@ MAC_STABLE_EVENT = "wizardos-stable-moved"
 # repository_dispatch wizardos-testers-cut at try-wizard; its os-image.yml builds disk `next` for the NEWEST For testers
 # release (one build at a time, only the newest pending run waits) and stages it like `-f wizardos=<V>`.
 MAC_TESTERS_EVENT = "wizardos-testers-cut"
+# A stock-Runtipi box (every Mac, and the VM that builds its disk) takes its default apps from the generated store
+# (wizard-app-store `stock`). Its 30-minute schedule really runs hours apart, so after a cut the store still carried the
+# previous cut's commits, the update read back as `drift` and the disk build refused it (14 failures on 2 Jan 2027). The
+# train now tells the store about each cut too, before it asks for the disk.
+STORE_REPO = f"{ORG}/wizard-app-store"
 
 
 def mac_disk_for(version: str) -> str | None:
@@ -1299,6 +1304,18 @@ def notify_mac_disk(version: str, step) -> None:
     except Exception as e:  # noqa: BLE001 - never fails a promotion that already landed
         step(f"could not tell {MAC_REPO} that stable is {version} ({str(e)[:160]}); its 6-hourly disk train "
              f"switches os/latest.json instead, or run `gh workflow run os-image.yml -R {MAC_REPO}` (empty version)")
+
+
+def notify_stock_store(version: str, step) -> None:
+    """Tell wizard-app-store that For testers is now <version>: its stock-store.yml regenerates the stock store with
+    that release's default apps. Best effort: a failed dispatch never fails the cut (the store's schedule follows)."""
+    try:
+        sh(["gh", "api", "-X", "POST", f"repos/{STORE_REPO}/dispatches", "-f", f"event_type={MAC_TESTERS_EVENT}",
+            "-f", f"client_payload[release]={version}"], timeout=60)
+        step(f"told {STORE_REPO} ({MAC_TESTERS_EVENT}): the stock store takes {version}'s apps in a few minutes")
+    except Exception as e:  # noqa: BLE001 - never fails a cut that already landed
+        step(f"WARNING: could not tell {STORE_REPO} that For testers is {version} ({str(e)[:160]}); the Mac disk waits "
+             f"for the store: run `gh workflow run stock-store.yml -R {STORE_REPO}`")
 
 
 def notify_mac_testers_cut(version: str, step) -> None:
@@ -1584,6 +1601,7 @@ def run(work: Path, dry: bool, force: bool, rig_args: list[str], feature_fast_tr
             step(f"cut merged {rep['cut_pr']}, mirror merged {rep['mirror_pr']}")
             close_replaced_mirrors(V, rep["mirror_pr"], step)
             wait_public(f"{V}.json", sha(rel_json))
+            notify_stock_store(V, step)
             notify_mac_testers_cut(V, step)
     if mode == "cut":
         rep["outcome"] = (f"CUT {V} onto For testers (latest){' (dry run, local only)' if dry else ''}; For everyone "
