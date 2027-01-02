@@ -5,16 +5,16 @@ edit the hand-written parts in [`docs/STATUS.source.md`](docs/STATUS.source.md).
 [TRACKS](docs/TRACKS.md), [core apps](docs/core-apps.md), [WORK_OUTSTANDING](docs/WORK_OUTSTANDING.md)) are
 snapshots and history.
 
-**Last refreshed:** 2027-01-02 10:03 UTC
+**Last refreshed:** 2027-01-02 10:56 UTC
 
 ## Versions
 
-- **For everyone**: WizardOS 0.3.1061 (since 2 Jan 2027) (`releases/stable`)
-- **For testers**: WizardOS 0.3.1061 (since 2 Jan 2027) (`releases/latest`, a new one most days)
+- **For everyone**: WizardOS 0.3.1062 (since 2 Jan 2027) (`releases/stable`)
+- **For testers**: WizardOS 0.3.1062 (since 2 Jan 2027) (`releases/latest`, a new one most days)
 - **Phone app (Android)**: 0.10.18
 
-What each release carries: [`releases/0.3.1061.json`](releases/0.3.1061.json) and
-[`releases/0.3.1061.json`](releases/0.3.1061.json).
+What each release carries: [`releases/0.3.1062.json`](releases/0.3.1062.json) and
+[`releases/0.3.1062.json`](releases/0.3.1062.json).
 
 ## Who can install it today
 
